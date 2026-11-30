@@ -165,6 +165,21 @@ PanelWindow {
         if (visible)
             begin();
     }
+    // niri closes layer surfaces whose output goes away (lid close, undocking
+    // across suspend) and Quickshell then leaves the window hidden for good.
+    onClosed: reopen.restart()
+    Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            if (!ask.visible)
+                reopen.restart();
+        }
+    }
+    Timer {
+        id: reopen
+        interval: 300
+        onTriggered: ask.visible = true
+    }
     Connections {
         target: ShellState
         function onAskingChanged() {
