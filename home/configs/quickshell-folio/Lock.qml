@@ -81,7 +81,7 @@ Scope {
                     bottomMargin: 19 * surface.u
                 }
                 screen: surface.screen
-                text: Qt.formatDateTime(clock.date, "HH:mm:ss")
+                text: Qt.formatDateTime(clock.date, "h:mm:ss AP")
                 Rectangle {
                     z: -1
                     anchors.fill: parent
