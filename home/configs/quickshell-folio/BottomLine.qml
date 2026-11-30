@@ -104,7 +104,7 @@ PanelWindow {
             id: time
             screen: line.screen
             link: true
-            text: Qt.formatDateTime(clock.date, "HH:mm:ss")
+            text: Qt.formatDateTime(clock.date, "h:mm:ss AP")
             onPressed: {
                 line.month = new Date();
                 line.setPanel("calendar", !line.calendar);
@@ -378,7 +378,7 @@ PanelWindow {
                         screen: line.screen
                         lit: false
                         width: 110 * line.u
-                        text: Qt.formatDateTime(new Date(past.modelData.time), "HH:mm")
+                        text: Qt.formatDateTime(new Date(past.modelData.time), "h:mm AP")
                     }
                     Small {
                         screen: line.screen

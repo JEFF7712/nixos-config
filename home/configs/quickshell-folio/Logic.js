@@ -352,7 +352,7 @@ function lasting(ms) {
 
 function hourMinute(when) {
     var d = new Date(when);
-    return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+    return (d.getHours() % 12 || 12) + ":" + ("0" + d.getMinutes()).slice(-2) + (d.getHours() < 12 ? " AM" : " PM");
 }
 
 function dayKey(when) {
