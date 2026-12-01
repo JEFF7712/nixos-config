@@ -9,13 +9,24 @@ import websockets
 
 URL = os.environ.get("MATRIX_PLAYBACK_URL", "ws://10.0.40.15:8000/playback")
 SEP = "\x1f"
-FORMAT = SEP.join(["{{status}}", "{{xesam:title}}", "{{artist}}", "{{mpris:artUrl}}"])
+FORMAT = SEP.join(
+    [
+        "{{status}}",
+        "{{xesam:title}}",
+        "{{artist}}",
+        "{{mpris:artUrl}}",
+        "{{xesam:album}}",
+        "{{mpris:length}}",
+    ]
+)
 STOPPED = {
     "type": "playback",
     "status": "Stopped",
     "title": "",
     "artist": "",
     "art_url": "",
+    "album": "",
+    "length": 0,
 }
 
 
@@ -23,15 +34,24 @@ def log(msg: str) -> None:
     print(msg, file=sys.stderr, flush=True)
 
 
+def seconds(micros: str) -> float:
+    try:
+        return int(micros) / 1_000_000
+    except ValueError:
+        return 0
+
+
 def parse(line: str) -> dict:
     parts = line.split(SEP)
-    if len(parts) == 4 and parts[0] in ("Playing", "Paused"):
+    if len(parts) == 6 and parts[0] in ("Playing", "Paused"):
         return {
             "type": "playback",
             "status": parts[0],
             "title": parts[1],
             "artist": parts[2],
             "art_url": parts[3],
+            "album": parts[4],
+            "length": seconds(parts[5]),
         }
     return dict(STOPPED)
 
