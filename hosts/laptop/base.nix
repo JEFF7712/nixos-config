@@ -45,7 +45,6 @@
   # workstation (audio, bluetooth, file manager, git) defaults on.
   local-containers.enable = true;
   homelab.enable = true;
-  roc-bedroom-ledfx.enable = true;
   homelab.syncthing.enable = true;
   homelab.logShipping.enable = true;
   homelab.backup.enable = true;

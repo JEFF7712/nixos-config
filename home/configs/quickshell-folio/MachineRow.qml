@@ -373,6 +373,54 @@ Row {
                 wrapMode: Text.Wrap
                 text: Machine.home.lastError
             }
+            Column {
+                spacing: 8 * row.u
+                Row {
+                    spacing: 18 * row.u
+                    Small {
+                        screen: row.screen
+                        lit: Machine.matrix.streaming
+                        text: Machine.matrix.streaming ? "matrix sync on" : "matrix sync"
+                    }
+                    Pick {
+                        link: Machine.matrix.ready && !Machine.matrix.busy
+                        chosen: Machine.matrix.streaming
+                        text: Machine.matrix.streaming ? "stop" : "start"
+                        onPressed: Machine.matrix.run(Machine.matrix.streaming ? ["stop"] : ["start", Machine.matrix.input])
+                    }
+                }
+                Row {
+                    spacing: 18 * row.u
+                    Repeater {
+                        model: ["music", "mic"]
+                        Pick {
+                            required property string modelData
+                            link: Machine.matrix.ready && !Machine.matrix.busy
+                            chosen: Machine.matrix.input === modelData
+                            text: modelData
+                            onPressed: Machine.matrix.run(["input", modelData])
+                        }
+                    }
+                    Pick {
+                        link: Machine.matrix.ready && !Machine.matrix.busy
+                        chosen: Machine.matrix.ledfxRunning
+                        text: Machine.matrix.ledfxRunning ? "LedFx UI" : "start LedFx"
+                        onPressed: Machine.matrix.run([Machine.matrix.ledfxRunning ? "open-ui" : "ledfx-start"])
+                    }
+                    Pick {
+                        link: !Machine.matrix.busy
+                        chosen: Machine.matrix.prismRunning
+                        text: "Prism"
+                        onPressed: Machine.matrix.run(["prism-ui"])
+                    }
+                }
+                Small {
+                    visible: Machine.matrix.lastError.length > 0
+                    screen: row.screen
+                    color: Theme.signal
+                    text: Machine.matrix.lastError
+                }
+            }
             Repeater {
                 // Ids only: a state change updates rows in place instead of
                 // rebuilding the list on every sensor tick.
