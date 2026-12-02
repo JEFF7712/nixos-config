@@ -139,6 +139,7 @@
   bluetooth.enable = true;
   hass.enable = true;
   matrix-playback.enable = true;
+  bedroom-ledfx-mirror.enable = true;
   terminal.enable = true;
   nixvim.enable = true;
   common-apps.enable = true;
