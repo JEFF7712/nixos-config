@@ -79,6 +79,14 @@ do_prism_ui() {
   fi
 }
 
+find_input_source() {
+  if [ "$1" = "mic" ]; then
+    find_mic_source
+  else
+    find_bose_monitor
+  fi
+}
+
 sync_ledfx_audio() {
   local target="$1"
   local stream_ids
@@ -100,11 +108,7 @@ do_start() {
 
   # 2. Sync audio input target
   local target_source
-  if [ "$input_choice" = "mic" ]; then
-    target_source=$(find_mic_source)
-  else
-    target_source=$(find_bose_monitor)
-  fi
+  target_source=$(find_input_source "$input_choice")
   sync_ledfx_audio "$target_source"
 
   # 3. Start streamer if not running
@@ -151,12 +155,7 @@ do_input() {
   local input_choice="${1:-music}"
   set_current_input "$input_choice"
   local target_source
-  if [ "$input_choice" = "mic" ]; then
-    target_source=$(find_mic_source)
-  else
-    target_source=$(find_bose_monitor)
-  fi
-
+  target_source=$(find_input_source "$input_choice")
   sync_ledfx_audio "$target_source"
 
   # Also update parec if running
@@ -215,7 +214,11 @@ case "${1:-status}" in
     do_prism_ui
     ;;
   ledfx-start)
-    docker start ledfx-laptop >/dev/null 2>&1 || true
+    if ! is_ledfx_running; then
+      docker start ledfx-laptop >/dev/null
+      sleep 1
+    fi
+    sync_ledfx_audio "$(find_input_source "$(get_current_input)")"
     do_status
     ;;
   ledfx-stop)

@@ -17,6 +17,7 @@ Singleton {
     readonly property alias bluetooth: bluetooth
     readonly property alias system: system
     readonly property alias home: home
+    readonly property alias matrix: matrix
 
     // Switching panels closes the open one first: a grabbing popup can't map
     // while its sibling still holds the grab, so a direct swap flickers.
@@ -97,6 +98,10 @@ Singleton {
     }
     Hass.Service {
         id: home
+    }
+    Services.MatrixService {
+        id: matrix
+        active: machine.open === "home"
     }
     Services.SystemService {
         id: system

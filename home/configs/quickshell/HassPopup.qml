@@ -1,6 +1,5 @@
 import QtQuick
-import Quickshell
-import Quickshell.Io
+import "services" as Services
 
 InfoPopup {
     id: root
@@ -16,76 +15,9 @@ InfoPopup {
     property string expandedEntityId: ""
     property int browseTotal: 0
 
-    property bool matrixStreaming: false
-    property bool ledfxRunning: false
-    property bool prismRunning: false
-    property string matrixInput: "music"
-    property bool matrixBusy: false
-
-    function refreshMatrixStatus() {
-        if (!matrixStatusProc.running && !matrixCmdProc.running) {
-            matrixStatusProc.running = false;
-            matrixStatusProc.running = true;
-        }
-    }
-
-    function runMatrixCmd(args) {
-        root.matrixBusy = true;
-        matrixCmdProc.running = false;
-        matrixCmdProc.command = [Quickshell.env("HOME") + "/.local/bin/matrix-sync"].concat(args);
-        matrixCmdProc.running = true;
-    }
-
-    Process {
-        id: matrixStatusProc
-        command: [Quickshell.env("HOME") + "/.local/bin/matrix-sync", "status"]
-        stdout: StdioCollector {
-            id: statusOut
-        }
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode === 0 && statusOut.text.trim()) {
-                try {
-                    const lines = statusOut.text.trim().split("\n");
-                    const s = JSON.parse(lines[lines.length - 1].trim());
-                    root.matrixStreaming = !!s.streamer;
-                    root.ledfxRunning = !!s.ledfx;
-                    root.prismRunning = !!s.prism;
-                    if (s.input)
-                        root.matrixInput = s.input;
-                } catch (e) {}
-            }
-            root.matrixBusy = false;
-        }
-    }
-
-    Process {
-        id: matrixCmdProc
-        stdout: StdioCollector {
-            id: cmdOut
-        }
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode === 0 && cmdOut.text.trim()) {
-                try {
-                    const lines = cmdOut.text.trim().split("\n");
-                    const s = JSON.parse(lines[lines.length - 1].trim());
-                    root.matrixStreaming = !!s.streamer;
-                    root.ledfxRunning = !!s.ledfx;
-                    root.prismRunning = !!s.prism;
-                    if (s.input)
-                        root.matrixInput = s.input;
-                } catch (e) {}
-            }
-            root.matrixBusy = false;
-            root.refreshMatrixStatus();
-        }
-    }
-
-    Timer {
-        id: matrixPollTimer
-        interval: 3000
-        repeat: true
-        running: root.shown
-        onTriggered: root.refreshMatrixStatus()
+    Services.MatrixService {
+        id: matrix
+        active: root.shown
     }
 
     ListModel {
@@ -158,8 +90,6 @@ InfoPopup {
             root.browseOpen = false;
             root.browseFilter = "";
             root.expandedEntityId = "";
-        } else {
-            root.refreshMatrixStatus();
         }
     }
 
@@ -409,7 +339,7 @@ InfoPopup {
             radius: root.flatMode ? 0 : 8
             color: "transparent"
             border.width: root.flatMode ? 0 : 1
-            border.color: root.matrixStreaming ? Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.4) : root.pillBorder
+            border.color: matrix.streaming ? Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.4) : root.pillBorder
 
             Column {
                 id: matrixCardContent
@@ -437,7 +367,7 @@ InfoPopup {
                                 height: 6
                                 radius: 3
                                 anchors.verticalCenter: parent.verticalCenter
-                                color: root.matrixStreaming ? root.themeAccent : ((root.ledfxRunning || root.prismRunning) ? Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.5) : Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.3))
+                                color: matrix.streaming ? root.themeAccent : ((matrix.ledfxRunning || matrix.prismRunning) ? Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.5) : Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.3))
                             }
                             Text {
                                 text: "MATRIX MUSIC SYNC"
@@ -451,8 +381,8 @@ InfoPopup {
                         }
 
                         Text {
-                            text: root.matrixStreaming ? (root.prismRunning ? "Prism WebGL Active (8080) • Streaming" : "Streaming to Pico W (10.0.20.136)") : (root.prismRunning ? "Prism ready (8080) • Click Start" : (root.ledfxRunning ? "LedFx ready • Click Start" : "Offline • Cluster fallback active"))
-                            color: root.matrixStreaming ? root.themeAccent : Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.5)
+                            text: matrix.streaming ? (matrix.prismRunning ? "Prism WebGL Active (8080) • Streaming" : "Streaming to Pico W (10.0.20.136)") : (matrix.prismRunning ? "Prism ready (8080) • Click Start" : (matrix.ledfxRunning ? "LedFx ready • Click Start" : "Offline • Cluster fallback active"))
+                            color: matrix.streaming ? root.themeAccent : Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.5)
                             font {
                                 family: root.barFont
                                 pixelSize: 8
@@ -468,19 +398,19 @@ InfoPopup {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 62
                         height: 26
-                        label: root.matrixStreaming ? "STOP" : "START"
-                        active: root.matrixStreaming
-                        enabled: !root.matrixBusy
+                        label: matrix.streaming ? "STOP" : "START"
+                        active: matrix.streaming
+                        enabled: !matrix.busy
                         themeFg: root.themeFg
                         themeAccent: root.themeAccent
                         pillBg: root.pillBg
                         pillBorder: root.pillBorder
                         flatMode: root.flatMode
                         onActivated: {
-                            if (root.matrixStreaming) {
-                                root.runMatrixCmd(["stop"]);
+                            if (matrix.streaming) {
+                                matrix.run(["stop"]);
                             } else {
-                                root.runMatrixCmd(["start", root.matrixInput]);
+                                matrix.run(["start", matrix.input]);
                             }
                         }
                     }
@@ -501,58 +431,56 @@ InfoPopup {
                         width: Math.floor((parent.width - 12) / 4)
                         height: 26
                         label: "🎵 MUSIC"
-                        active: root.matrixInput === "music"
+                        active: matrix.input === "music"
+                        enabled: !matrix.busy
                         themeFg: root.themeFg
                         themeAccent: root.themeAccent
                         pillBg: root.pillBg
                         pillBorder: root.pillBorder
                         flatMode: root.flatMode
-                        onActivated: {
-                            root.matrixInput = "music";
-                            root.runMatrixCmd(["input", "music"]);
-                        }
+                        onActivated: matrix.run(["input", "music"])
                     }
 
                     HassButton {
                         width: Math.floor((parent.width - 12) / 4)
                         height: 26
                         label: "🎙 MIC"
-                        active: root.matrixInput === "mic"
+                        active: matrix.input === "mic"
+                        enabled: !matrix.busy
                         themeFg: root.themeFg
                         themeAccent: root.themeAccent
                         pillBg: root.pillBg
                         pillBorder: root.pillBorder
                         flatMode: root.flatMode
-                        onActivated: {
-                            root.matrixInput = "mic";
-                            root.runMatrixCmd(["input", "mic"]);
-                        }
+                        onActivated: matrix.run(["input", "mic"])
                     }
 
                     HassButton {
                         width: Math.floor((parent.width - 12) / 4)
                         height: 26
                         label: "LEDFX"
-                        active: root.ledfxRunning
+                        active: matrix.ledfxRunning
+                        enabled: !matrix.busy
                         themeFg: root.themeFg
                         themeAccent: root.themeAccent
                         pillBg: root.pillBg
                         pillBorder: root.pillBorder
                         flatMode: root.flatMode
-                        onActivated: root.runMatrixCmd(["open-ui"])
+                        onActivated: matrix.run(["open-ui"])
                     }
 
                     HassButton {
                         width: Math.floor((parent.width - 12) / 4)
                         height: 26
                         label: "PRISM"
-                        active: root.prismRunning
+                        active: matrix.prismRunning
+                        enabled: !matrix.busy
                         themeFg: root.themeFg
                         themeAccent: root.themeAccent
                         pillBg: root.pillBg
                         pillBorder: root.pillBorder
                         flatMode: root.flatMode
-                        onActivated: root.runMatrixCmd(["prism-ui"])
+                        onActivated: matrix.run(["prism-ui"])
                     }
                 }
             }
