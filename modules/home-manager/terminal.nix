@@ -38,6 +38,7 @@ in
       enable = true;
       shellAliases = {
         cniri = "$EDITOR ${config.repoPath}/home/configs/niri/config.kdl";
+        kssh = "${lib.getExe' pkgs.kitty "kitten"} ssh";
         ls = "eza --icons";
         ll = "eza -l --icons";
         l = "eza --icons";
