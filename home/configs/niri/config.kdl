@@ -170,7 +170,7 @@ binds {
     Mod+Return hotkey-overlay-title="Open a Terminal: kitty" { spawn "kitty"; }
     Mod+P hotkey-overlay-title="Profile Switcher" { spawn "folio-menu" "profiles"; }
     Mod+Space hotkey-overlay-title="App Launcher" { spawn "folio-menu" "launcher"; }
-    Mod+Shift+L hotkey-overlay-title="Lock the Screen" { spawn "lock-screen"; }
+    Mod+Shift+L allow-when-locked=true repeat=false hotkey-overlay-title="Lock the Screen" { spawn "lock-screen"; }
     Mod+F { spawn "firefox"; }
     Mod+W { spawn-sh "systemctl --user is-active --quiet folio-shell.service || waypaper"; }
     Mod+S { spawn "spotify"; }

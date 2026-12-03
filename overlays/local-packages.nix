@@ -8,6 +8,9 @@ final: prev: {
   matrix-playback = final.callPackage ../pkgs/matrix-playback { };
   folio-page = final.callPackage ../pkgs/folio-page { };
   seg6-ws = final.callPackage ../pkgs/seg6-ws { };
+  howdy = prev.howdy.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ./howdy-close-syslog.patch ];
+  });
   hyprlock = prev.hyprlock.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [
       ./hyprlock-retry-pam.patch
