@@ -114,7 +114,7 @@
             After = [ "graphical-session.target" ];
           };
           Service = {
-            ExecStart = "${pkgs.awww}/bin/awww-daemon --no-cache";
+            ExecStart = "${pkgs.awww}/bin/awww-daemon";
             Restart = "on-failure";
             RestartSec = 3;
           };
