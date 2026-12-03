@@ -329,7 +329,7 @@ label {
     monitor =
     text =
     color = \$accent
-    font_size = 36
+    font_size = 40
     position = 0, 24
     halign = center
     valign = center
