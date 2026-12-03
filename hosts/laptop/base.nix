@@ -314,7 +314,16 @@
     virtiofsd
   ];
 
-  security.pam.services.hyprlock = { };
+  security.pam.services = {
+    hyprlock = {
+      howdy.enable = false;
+      allowNullPassword = false;
+    };
+    hyprlock-face = {
+      howdy.enable = config.howdy.enable;
+      unixAuth = false;
+    };
+  };
 
   programs.gnupg.agent.enable = true;
 

@@ -17,13 +17,11 @@ hyprlock_font_var() {
 resolve_lock_fonts() {
   local profile="$1"
   local font_file="$2"
-  local ui_font mono_font loaded
-  ui_font=$(profile_manifest_font_family "$profile" ui "$DEFAULT_LOCK_FONT")
-  mono_font=$(profile_manifest_font_family "$profile" mono "$DEFAULT_LOCK_FONT")
-  loaded=$(hyprlock_font_var "$font_file" '$font')
-  [ -n "$loaded" ] && ui_font="$loaded"
-  loaded=$(hyprlock_font_var "$font_file" '$mono_font')
-  [ -n "$loaded" ] && mono_font="$loaded"
+  local ui_font mono_font
+  ui_font=$(hyprlock_font_var "$font_file" '$font')
+  mono_font=$(hyprlock_font_var "$font_file" '$mono_font')
+  [ -n "$ui_font" ] || ui_font=$(profile_manifest_font_family "$profile" ui "$DEFAULT_LOCK_FONT")
+  [ -n "$mono_font" ] || mono_font=$(profile_manifest_font_family "$profile" mono "$DEFAULT_LOCK_FONT")
   printf '%s\t%s\n' "$ui_font" "$mono_font"
 }
 
@@ -46,14 +44,14 @@ fi
 # and lid-close see the same lifetime. If that shell dies or restarts while
 # locked, fall through: hyprlock takes over niri's dead lock, so the screen
 # can always be unlocked.
-FOLIO_QML="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")/configs/quickshell-folio/shell.qml"
 folio_ipc() {
   timeout 2 quickshell ipc --any-display -p "$FOLIO_QML" call "$@" 2>/dev/null || true
 }
 folio_pid() {
   systemctl --user show -p MainPID --value folio-shell.service 2>/dev/null || true
 }
-if systemctl --user is-active --quiet folio-shell.service 2>/dev/null; then
+if [ "$PROFILE" = folio ] && systemctl --user is-active --quiet folio-shell.service 2>/dev/null; then
+  FOLIO_QML="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")/configs/quickshell-folio/shell.qml"
   folio_started=$(folio_pid)
   folio_state=$(folio_ipc lock state)
   if [ "$folio_state" != locked ]; then
@@ -117,14 +115,12 @@ VARIANT=$(cat "$PROFILES_DIR/active-variant" 2>/dev/null || echo "dark")
     printf 'rgba(%s%s)' "$rgb" "$alpha"
   }
 
-  theme_value() {
-    local key="$1" fallback="$2"
-    if [ -r "$THEME_FILE" ]; then
-      jq -r --arg key "$key" --arg fallback "$fallback" '.[$key] // $fallback' "$THEME_FILE" 2>/dev/null
-    else
-      printf '%s\n' "$fallback"
-    fi
-  }
+  declare -A theme
+  if [ -r "$THEME_FILE" ]; then
+    while IFS=$'\t' read -r key value; do
+      theme["$key"]="$value"
+    done < <(jq -r 'to_entries[] | select(.key != "" and (.value | type | IN("string", "number", "boolean"))) | [.key, .value] | @tsv' "$THEME_FILE" 2>/dev/null)
+  fi
 
   current_wallpaper() {
     local wallpaper=""
@@ -167,15 +163,15 @@ VARIANT=$(cat "$PROFILES_DIR/active-variant" 2>/dev/null || echo "dark")
     printf 'screenshot\n'
   }
 
-  fg=$(theme_value fg "#eceff4")
-  muted=$(theme_value second "#aeb7c5")
-  accent=$(theme_value accent "#88c0d0")
-  surface=$(theme_value rawBg "#171b22")
+  fg=${theme[fg]:-#eceff4}
+  muted=${theme[second]:-#aeb7c5}
+  accent=${theme[accent]:-#88c0d0}
+  surface=${theme[rawBg]:-#171b22}
   if [ "$(normalize_hex "$fg" "eceff4")" = "$(normalize_hex "$surface" "171b22")" ]; then
-    surface=$(theme_value bg "#171b22")
+    surface=${theme[bg]:-#171b22}
   fi
-  panel=$(theme_value popupBg "#cc171b22")
-  error=$(theme_value warm "#bf616a")
+  panel=${theme[popupBg]:-#cc171b22}
+  error=${theme[warm]:-#bf616a}
 
   fg_expr=$(rgb_color "$fg" "eceff4")
   muted_expr=$(rgb_color "$muted" "aeb7c5")
@@ -216,8 +212,8 @@ VARIANT=$(cat "$PROFILES_DIR/active-variant" 2>/dev/null || echo "dark")
   fade_speed="${fade_speed:-4}"
   dots_speed="${dots_speed:-2}"
 
-  flat_mode=$(theme_value flatMode "false")
-  bar_radius=$(theme_value barRadius "10")
+  flat_mode=${theme[flatMode]:-false}
+  bar_radius=${theme[barRadius]:-10}
   input_rounding=10
   if [ "$flat_mode" = "true" ] || [ "$bar_radius" = "0" ]; then
     input_rounding=0
@@ -241,9 +237,9 @@ VARIANT=$(cat "$PROFILES_DIR/active-variant" 2>/dev/null || echo "dark")
 \$error = $error_expr
 
 general {
-    hide_cursor = true
-    ignore_empty_input = false
-    immediate_render = false
+    hide_cursor = false
+    ignore_empty_input = true
+    immediate_render = true
 }
 
 animations {
@@ -315,8 +311,8 @@ input-field {
     font_family = \$mono_font
     placeholder_text = <span></span>
     fail_text = \$PAMFAIL
-    check_text = Checking...
-    capslock_color = $(rgba_color "$(theme_value warm "#ebcb8b")" "ebcb8b" "e6")
+    check_text =
+    capslock_color = $(rgba_color "${theme[warm]:-#ebcb8b}" "ebcb8b" "e6")
     swap_font_color = true
     fade_on_empty = false
     dots_size = 0.24
@@ -327,6 +323,17 @@ input-field {
     position = 0, -104
     halign = center
     valign = center
+}
+
+label {
+    monitor =
+    text =
+    color = \$accent
+    font_size = 36
+    position = 0, 24
+    halign = center
+    valign = center
+    onclick = retry_pam
 }
 
 EOF

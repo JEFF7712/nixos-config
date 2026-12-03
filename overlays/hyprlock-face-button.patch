@@ -1,0 +1,295 @@
+diff --git a/src/auth/Auth.cpp b/src/auth/Auth.cpp
+index fa46612..f56cf0f 100644
+--- a/src/auth/Auth.cpp
++++ b/src/auth/Auth.cpp
+@@ -45,6 +45,15 @@ void CAuth::retryPam() {
+     g_pHyprlock->renderAllOutputs();
+ }
+
++void CAuth::setFaceScanning(bool scanning) {
++    m_faceScanning.store(scanning);
++    g_pHyprlock->addTimer(std::chrono::milliseconds(0), [](auto, auto) { g_pHyprlock->renderAllOutputs(); }, nullptr);
++}
++
++bool CAuth::isFaceScanning() const {
++    return m_faceScanning.load();
++}
++
+ bool CAuth::checkWaiting() {
+     return std::ranges::any_of(m_vImpls, [](const auto& i) { return i->checkWaiting(); });
+ }
+diff --git a/src/auth/Auth.hpp b/src/auth/Auth.hpp
+index a6f0257..b1c4e71 100644
+--- a/src/auth/Auth.hpp
++++ b/src/auth/Auth.hpp
+@@ -1,5 +1,6 @@
+ #pragma once
+
++#include <atomic>
+ #include <optional>
+ #include <vector>
+
+@@ -34,6 +35,8 @@ class CAuth {
+
+     void                       submitInput(const std::string& input);
+     void                       retryPam();
++    void                       setFaceScanning(bool scanning);
++    bool                       isFaceScanning() const;
+     bool                       checkWaiting();
+
+     const std::string&         getCurrentFailText();
+@@ -59,6 +62,7 @@ class CAuth {
+         size_t               failedAttempts = 0;
+     } m_sCurrentFail;
+
++    std::atomic_bool                    m_faceScanning = false;
+     std::vector<SP<IAuthImplementation>> m_vImpls;
+     ASP<CTimer>                          m_resetDisplayFailTimer;
+ };
+diff --git a/src/auth/Pam.cpp b/src/auth/Pam.cpp
+index 474c418..b0f3747 100644
+--- a/src/auth/Pam.cpp
++++ b/src/auth/Pam.cpp
+@@ -100,6 +100,8 @@ void CPam::init() {
+                 return;
+
+             const auto AUTHENTICATED = auth();
++            if (checkingFace)
++                g_pAuth->setFaceScanning(false);
+
+             // For SIGUSR1 unlocks
+             if (g_pHyprlock->isFadingOutOrTerminating())
+@@ -139,7 +141,7 @@ bool CPam::auth() {
+         return false;
+     }
+
+-    ret = pam_authenticate(handle, 0);
++    ret    = pam_authenticate(handle, 0);
+     pam_end(handle, ret);
+     handle = nullptr;
+
+@@ -176,6 +178,7 @@ void CPam::retry() {
+     m_sConversationState.retryRequested    = true;
+     m_sConversationState.inputRequested    = false;
+     m_sConversationState.waitingForPamAuth = true;
++    g_pAuth->setFaceScanning(true);
+     m_sConversationState.inputSubmittedCondition.notify_all();
+ }
+
+diff --git a/src/renderer/widgets/Label.cpp b/src/renderer/widgets/Label.cpp
+index 8664d5c..68fa892 100644
+--- a/src/renderer/widgets/Label.cpp
++++ b/src/renderer/widgets/Label.cpp
+@@ -7,7 +7,11 @@
+ #include "../../helpers/Color.hpp"
+ #include "../../helpers/MiscFunctions.hpp"
+ #include "../../config/ConfigDataValues.hpp"
++#include "../../config/ConfigManager.hpp"
+ #include "src/defines.hpp"
++#include <algorithm>
++#include <cairo/cairo.h>
++#include <cmath>
+ #include <hyprlang.hpp>
+ #include <linux/input-event-codes.h>
+ #include <stdexcept>
+@@ -93,6 +97,12 @@ void CLabel::configure(const std::unordered_map<std::string, std::any>& props, c
+         request.color    = labelColor.asRGB();
+         m_alpha          = labelColor.a;
+
++        m_faceButton = onclickCommand == "retry_pam" && labelPreFormat.empty();
++        if (m_faceButton) {
++            m_faceIconSize = std::clamp(fontSize, 16, 64);
++            m_faceColor    = labelColor;
++        }
++
+         if (!textAlign.empty())
+             request.align = parseTextAlignment(textAlign);
+
+@@ -102,6 +112,9 @@ void CLabel::configure(const std::unordered_map<std::string, std::any>& props, c
+         RASSERT(false, "Missing property for CLabel: {}", e.what()); //
+     }
+
++    if (m_faceButton)
++        return;
++
+     pos = configPos; // Label size not known yet
+
+     if (label.cmd) {
+@@ -124,12 +137,122 @@ void CLabel::reset() {
+     if (asset)
+         g_asyncResourceManager->unload(asset);
+
++    m_faceTexture.destroyTexture();
++    m_faceFrame = {};
++    m_faceHover = 0.0F;
++    m_faceHoverTarget = 0.0F;
++    m_faceScanning = false;
+     asset             = nullptr;
+     m_pendingResource = false;
+     resourceID        = 0;
+ }
+
++CBox CLabel::faceButtonBox() const {
++    const Vector2D size = {m_faceIconSize + 16.0, m_faceIconSize + 16.0};
++    return {posFromHVAlign(viewport, size, configPos, halign, valign), size};
++}
++
++void CLabel::createFaceTexture() {
++    // Adapted from Tabler Icons' Face ID outline (MIT). See the bundled Tabler license.
++    constexpr int RASTER_SCALE = 4;
++    constexpr int PIXELS = 24 * RASTER_SCALE;
++    auto* surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, PIXELS, PIXELS);
++    auto* cr = cairo_create(surface);
++    cairo_scale(cr, RASTER_SCALE, RASTER_SCALE);
++    cairo_set_source_rgb(cr, m_faceColor.r, m_faceColor.g, m_faceColor.b);
++    cairo_set_line_width(cr, 1.4);
++    cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
++
++    for (int corner = 0; corner < 4; ++corner) {
++        cairo_save(cr);
++        cairo_translate(cr, 12, 12);
++        cairo_rotate(cr, corner * M_PI_2);
++        cairo_translate(cr, -12, -12);
++        cairo_move_to(cr, 4, 8);
++        cairo_line_to(cr, 4, 6);
++        cairo_arc(cr, 6, 6, 2, M_PI, 3 * M_PI_2);
++        cairo_line_to(cr, 8, 4);
++        cairo_stroke(cr);
++        cairo_restore(cr);
++    }
++
++    for (const int eye : {9, 15}) {
++        cairo_arc(cr, eye, 10, 0.7, 0, 2 * M_PI);
++        cairo_fill(cr);
++    }
++
++    const double dy = std::sqrt(6.0);
++    const double angle = std::atan2(dy, 2.5);
++    cairo_arc(cr, 12, 15 - dy, 3.5, angle, M_PI - angle);
++    cairo_stroke(cr);
++    cairo_surface_flush(surface);
++
++    m_faceTexture.allocate();
++    m_faceTexture.m_vSize = {PIXELS, PIXELS};
++    glBindTexture(GL_TEXTURE_2D, m_faceTexture.m_iTexID);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R, GL_BLUE);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_B, GL_RED);
++    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, PIXELS, PIXELS, 0, GL_RGBA, GL_UNSIGNED_BYTE, cairo_image_surface_get_data(surface));
++    glBindTexture(GL_TEXTURE_2D, 0);
++
++    cairo_destroy(cr);
++    cairo_surface_destroy(surface);
++}
++
++bool CLabel::drawFaceButton(const SRenderData& data) {
++    if (!m_faceTexture.m_bAllocated)
++        createFaceTexture();
++
++    static const auto ANIMATIONS = g_pConfigManager->getValue<Hyprlang::INT>("animations:enabled");
++    const auto now = Clock::now();
++    const float hoverTarget = isHovered() ? 1.0F : 0.0F;
++    if (hoverTarget != m_faceHoverTarget) {
++        m_faceHoverTarget = hoverTarget;
++        m_faceFrame = now;
++    }
++    const float hoverStep = std::chrono::duration<float>(now - m_faceFrame).count() / 0.14F;
++    m_faceFrame = now;
++    if (!*ANIMATIONS)
++        m_faceHover = hoverTarget;
++    else if (hoverTarget > m_faceHover)
++        m_faceHover = std::min(m_faceHover + hoverStep, hoverTarget);
++    else
++        m_faceHover = std::max(m_faceHover - hoverStep, hoverTarget);
++    const auto ease = [](float x) { return x * x * (3.0F - 2.0F * x); };
++
++    const bool scanning = g_pAuth->isFaceScanning();
++    if (scanning && !m_faceScanning)
++        m_faceScanStart = now;
++    m_faceScanning = scanning;
++    const bool animateScan = *ANIMATIONS && scanning;
++
++    const auto box = faceButtonBox();
++    const double iconSize = m_faceIconSize;
++    const CBox icon = {box.x + 8, box.y + 8, iconSize, iconSize};
++    CHyprColor tint = m_faceColor;
++    tint.a = m_alpha * data.opacity * (scanning ? 0.08 : 0.12 * ease(m_faceHover));
++    if (tint.a > 0.0)
++        g_pRenderer->renderRect(box, tint, static_cast<int>(box.w / 2));
++    g_pRenderer->renderTexture(icon, m_faceTexture, m_alpha * data.opacity);
++
++    if (animateScan) {
++        const float elapsed = std::chrono::duration<float>(now - m_faceScanStart).count();
++        const float sweep = std::min(std::fmod(elapsed, 1.55F) / 1.3F, 1.0F);
++        const auto progress = ease(sweep);
++        tint.a = m_alpha * data.opacity * 0.50 * std::sin(M_PI * progress);
++        const CBox line = {icon.x + icon.w * (4.0 / 24), icon.y + icon.h * (0.78 - 0.56 * progress), icon.w * (16.0 / 24), 1.0};
++        g_pRenderer->renderRect(line, tint);
++    }
++
++    return animateScan || m_faceHover != hoverTarget;
++}
++
+ bool CLabel::draw(const SRenderData& data) {
++    if (m_faceButton)
++        return drawFaceButton(data);
++
+     if (!asset) {
+         asset = g_asyncResourceManager->getAssetByID(resourceID);
+
+@@ -173,6 +296,12 @@ void CLabel::onAssetUpdate(ResourceID id, ASP<CTexture> newAsset) {
+ }
+
+ CBox CLabel::getBoundingBoxWl() const {
++    if (m_faceButton) {
++        auto box = faceButtonBox();
++        box.y = viewport.y - box.y - box.h;
++        return box;
++    }
++
+     if (!asset)
+         return CBox{};
+
+diff --git a/src/renderer/widgets/Label.hpp b/src/renderer/widgets/Label.hpp
+index 62dbcbf..f8566df 100644
+--- a/src/renderer/widgets/Label.hpp
++++ b/src/renderer/widgets/Label.hpp
+@@ -1,6 +1,7 @@
+ #pragma once
+
+ #include "../../defines.hpp"
++#include "../../helpers/Color.hpp"
+ #include "IWidget.hpp"
+ #include "Shadowable.hpp"
+ #include "../../core/Timer.hpp"
+@@ -9,6 +10,7 @@
+ #include <string>
+ #include <unordered_map>
+ #include <any>
++#include <chrono>
+
+ struct SPreloadedAsset;
+ class CSessionLockSurface;
+@@ -35,6 +37,21 @@ class CLabel : public IWidget {
+     void         plantTimer();
+
+   private:
++    bool drawFaceButton(const SRenderData& data);
++    CBox faceButtonBox() const;
++    void createFaceTexture();
++
++    using Clock = std::chrono::steady_clock;
++    bool              m_faceButton = false;
++    bool              m_faceScanning = false;
++    Clock::time_point m_faceFrame;
++    Clock::time_point m_faceScanStart;
++    float             m_faceHover = 0.0F;
++    float             m_faceHoverTarget = 0.0F;
++    int               m_faceIconSize = 24;
++    CHyprColor        m_faceColor;
++    CTexture          m_faceTexture;
++
+     AWP<CLabel>                                    m_self;
+
+     std::string                                    labelPreFormat;
