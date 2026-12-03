@@ -10,32 +10,52 @@ Scope {
     id: lock
     property string typed: ""
     property string verdict: ""
-    function attempt(): void {
-        if (typed.length === 0 || pam.active)
+    property bool checkingFace: false
+    property bool passwordRejected: false
+
+    function attempt(face: bool): void {
+        if (!session.secure || pam.active || (!face && typed.length === 0))
             return;
+        clearFeedback();
+        checkingFace = face;
+        if (!pam.start())
+            verdict = "Authentication is unavailable.";
+    }
+
+    function clearFeedback(): void {
         verdict = "";
-        pam.start();
+        passwordRejected = false;
     }
     PamContext {
         id: pam
-        config: Quickshell.env("FOLIO_PAM_CONFIG") || "swaylock"
+        config: (Quickshell.env("FOLIO_PAM_CONFIG") || "hyprlock") + (lock.checkingFace ? "-face" : "")
         configDirectory: Quickshell.env("FOLIO_PAM_DIRECTORY") || "/etc/pam.d"
         onPamMessage: {
-            if (responseRequired)
-                respond(lock.typed);
-        }
-        onCompleted: result => {
-            lock.typed = "";
-            if (result === PamResult.Success) {
-                lock.verdict = "";
-                ShellState.locked = false;
+            if (!responseRequired)
+                return;
+            if (lock.checkingFace) {
+                abort();
+                lock.verdict = "Face ID could not unlock.";
             } else {
-                lock.verdict = result === PamResult.MaxTries ? "Too many tries. Wait a moment." : "That was not it.";
+                respond(lock.typed);
             }
         }
-        onError: {
-            lock.typed = "";
-            lock.verdict = "The password could not be checked.";
+        onCompleted: result => {
+            if (result === PamResult.Success) {
+                lock.typed = "";
+                lock.clearFeedback();
+                ShellState.locked = false;
+            } else if (result === PamResult.Error) {
+                if (!lock.checkingFace)
+                    lock.typed = "";
+                lock.verdict = "Authentication is unavailable.";
+            } else if (lock.checkingFace) {
+                lock.verdict = "Face ID could not unlock.";
+            } else {
+                lock.typed = "";
+                lock.passwordRejected = true;
+                lock.verdict = result === PamResult.MaxTries ? "Too many tries. Wait a moment." : "Password didn’t match. Try again.";
+            }
         }
     }
     // lock-screen waits on this: "locked" only once niri confirms the lock.
@@ -88,6 +108,10 @@ Scope {
                     anchors.margins: -8 * surface.u
                     color: Theme.bg
                 }
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: field.forceActiveFocus()
             }
             Column {
                 id: words
@@ -153,8 +177,8 @@ Scope {
                     }
                     Connections {
                         target: lock
-                        function onVerdictChanged() {
-                            if (lock.verdict.length > 0)
+                        function onPasswordRejectedChanged() {
+                            if (lock.passwordRejected)
                                 refuse.restart();
                         }
                     }
@@ -170,26 +194,56 @@ Scope {
                             color: pam.active ? Theme.dim : Theme.fg
                         }
                     }
-                    Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Math.max(2, 3 * surface.u)
-                        height: 34 * surface.u
-                        color: Theme.signal
-                        visible: !pam.active
-                    }
                 }
                 Item {
                     width: 1
-                    height: 34 * surface.u
+                    height: 26 * surface.u
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: pam.active ? "Checking." : (lock.verdict.length > 0 ? lock.verdict : "Type your password, then ↵.")
-                    color: lock.verdict.length > 0 && !pam.active ? Theme.signal : Theme.dim
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    height: Math.max(implicitHeight, font.pixelSize * 1.15)
+                    text: pam.active ? "" : lock.verdict
+                    color: lock.passwordRejected ? Theme.signal : Theme.dim
                     font {
                         family: Theme.serif
                         pixelSize: 30 * surface.u
                         italic: true
+                    }
+                }
+                Item {
+                    width: 1
+                    height: 20 * surface.u
+                }
+                Rectangle {
+                    id: faceButton
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: faceLabel.implicitWidth + 24 * surface.u
+                    height: Math.max(36, 44 * surface.u)
+                    radius: height / 2
+                    enabled: session.secure && !pam.active
+                    color: faceClick.containsMouse ? Theme.faint : "transparent"
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Retry Face ID"
+                    Accessible.onPressAction: lock.attempt(true)
+
+                    Text {
+                        id: faceLabel
+                        anchors.centerIn: parent
+                        text: "Retry Face ID · F5"
+                        font.family: Theme.mono
+                        font.pixelSize: Theme.small(surface.screen)
+                        font.capitalization: Font.AllUppercase
+                        color: faceButton.enabled ? Theme.fg : Theme.dim
+                    }
+                    MouseArea {
+                        id: faceClick
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: lock.attempt(true)
                     }
                 }
             }
@@ -204,15 +258,25 @@ Scope {
                 text: lock.typed
                 onTextEdited: {
                     lock.typed = text;
-                    lock.verdict = "";
+                    lock.clearFeedback();
                 }
-                onAccepted: lock.attempt()
-                Keys.onEscapePressed: lock.typed = ""
+                onAccepted: lock.attempt(false)
+                Keys.onEscapePressed: {
+                    lock.typed = "";
+                    lock.clearFeedback();
+                }
+                Keys.onPressed: event => {
+                    if (event.key === Qt.Key_F5) {
+                        if (!event.isAutoRepeat)
+                            lock.attempt(true);
+                        event.accepted = true;
+                    }
+                }
+                onEnabledChanged: {
+                    if (enabled)
+                        forceActiveFocus();
+                }
                 Component.onCompleted: forceActiveFocus()
-            }
-            MouseArea {
-                anchors.fill: parent
-                onClicked: field.forceActiveFocus()
             }
         }
     }

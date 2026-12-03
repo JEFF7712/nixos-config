@@ -144,6 +144,9 @@ generated=$(cat "$config_copy")
 assert_contains '$font = Try Font UI' "$generated" "try-font override wins over the manifest UI font"
 assert_contains '$mono_font = Try Font Mono' "$generated" "password field uses the profile mono font"
 assert_contains 'color = rgb(' "$generated" "lock background has a solid fallback if the image texture fails"
+assert_contains 'hide_cursor = false' "$generated" "pointer is visible for the Face ID button"
+assert_contains 'immediate_render = true' "$generated" "lock acquisition does not wait for artwork"
+assert_contains 'onclick = retry_pam' "$generated" "Face ID button retries the locker’s PAM conversation"
 
 printf '{"fg":"#112233","flatMode":"true"}\n' > "$profile_dir/quickshell-theme-light.json"
 printf 'light\n' > "$profiles/active-variant"
@@ -197,6 +200,13 @@ run_folio() {
     "$REPO_ROOT/home/scripts/lock-screen"
 }
 
+run_folio inactive-profile "unlocked pending locked locked unlocked"
+assert_eq "spawned" "$(cat "$config_copy.spawned")" "non-Folio profile uses hyprlock even if folio-shell is running"
+assert_eq "no" "$([ -e "$tmpdir/folio-inactive-profile/calls" ] && echo yes || echo no)" "non-Folio profile does not request Folio's lock"
+
+mkdir -p "$profiles/folio"
+"$real_jq" '.name = "folio" | .transition.defaultBar = "folio"' "$profile_dir/manifest.json" > "$profiles/folio/manifest.json"
+printf 'folio\n' > "$profiles/active"
 run_folio unlocks "unlocked pending locked locked unlocked"
 assert_eq "lock" "$(cat "$tmpdir/folio-unlocks/calls")" "folio lock asks the shell to lock once"
 assert_eq "no" "$([ -e "$config_copy.spawned" ] && echo yes || echo no)" "folio lock does not spawn hyprlock"

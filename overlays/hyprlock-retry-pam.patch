@@ -1,0 +1,252 @@
+diff --git a/src/auth/Auth.cpp b/src/auth/Auth.cpp
+index f725965..fa46612 100644
+--- a/src/auth/Auth.cpp
++++ b/src/auth/Auth.cpp
+@@ -33,6 +33,18 @@ void CAuth::submitInput(const std::string& input) {
+     g_pHyprlock->clearPasswordBuffer();
+ }
+
++void CAuth::retryPam() {
++    if (g_pHyprlock->isFadingOutOrTerminating())
++        return;
++
++    for (const auto& impl : m_vImpls) {
++        if (impl->getImplType() == AUTH_IMPL_PAM)
++            static_cast<CPam*>(impl.get())->retry();
++    }
++
++    g_pHyprlock->renderAllOutputs();
++}
++
+ bool CAuth::checkWaiting() {
+     return std::ranges::any_of(m_vImpls, [](const auto& i) { return i->checkWaiting(); });
+ }
+diff --git a/src/auth/Auth.hpp b/src/auth/Auth.hpp
+index 16c2be0..a6f0257 100644
+--- a/src/auth/Auth.hpp
++++ b/src/auth/Auth.hpp
+@@ -33,6 +33,7 @@ class CAuth {
+     void                       start();
+
+     void                       submitInput(const std::string& input);
++    void                       retryPam();
+     bool                       checkWaiting();
+
+     const std::string&         getCurrentFailText();
+diff --git a/src/auth/Pam.cpp b/src/auth/Pam.cpp
+index 43546c4..474c418 100644
+--- a/src/auth/Pam.cpp
++++ b/src/auth/Pam.cpp
+@@ -33,12 +33,16 @@ int conv(int num_msg, const struct pam_message** msg, struct pam_response** resp
+                     CONVERSATIONSTATE->prompt = PROMPT;
+                     g_pHyprlock->enqueueForceUpdateTimers();
+
+-                    CONVERSATIONSTATE->waitForInput();
++                    if (!CONVERSATIONSTATE->retryRequested && !CONVERSATIONSTATE->checkingFace)
++                        CONVERSATIONSTATE->waitForInput();
+                 }
+
+-                // Needed for unlocks via SIGUSR1
+-                if (g_pHyprlock->isFadingOutOrTerminating())
++                if (CONVERSATIONSTATE->retryRequested || CONVERSATIONSTATE->checkingFace || g_pHyprlock->isFadingOutOrTerminating()) {
++                    for (int j = 0; j < i; ++j)
++                        free(pamReply[j].resp);
++                    free(pamReply);
+                     return PAM_CONV_ERR;
++                }
+
+                 pamReply[i].resp = strdup(CONVERSATIONSTATE->input.c_str());
+                 initialPrompt    = false;
+@@ -72,6 +76,10 @@ CPam::CPam() {
+         m_sPamModule = "su";
+     }
+
++    const auto FACE_MODULE = m_sPamModule + "-face";
++    if (std::filesystem::exists(std::filesystem::path("/etc/pam.d/") / FACE_MODULE))
++        m_sFaceModule = FACE_MODULE;
++
+     m_username = getUsernameForCurrentUid();
+
+     m_sConversationState.waitForInput = [this]() { this->waitForInput(); };
+@@ -83,8 +91,9 @@ CPam::~CPam() {
+
+ void CPam::init() {
+     m_thread = std::thread([this]() {
++        bool checkingFace = false;
+         while (true) {
+-            resetConversation();
++            resetConversation(checkingFace);
+
+             // For grace or SIGUSR1 unlocks
+             if (g_pHyprlock->isFadingOutOrTerminating())
+@@ -96,12 +105,18 @@ void CPam::init() {
+             if (g_pHyprlock->isFadingOutOrTerminating())
+                 return;
+
+-            if (!AUTHENTICATED)
+-                g_pAuth->enqueueFail(m_sConversationState.failText, AUTH_IMPL_PAM);
+-            else {
++            if (m_sConversationState.retryRequested) {
++                checkingFace = true;
++                continue;
++            }
++
++            if (AUTHENTICATED) {
+                 g_pAuth->enqueueUnlock();
+                 return;
+             }
++
++            g_pAuth->enqueueFail(checkingFace ? "Face ID could not unlock." : m_sConversationState.failText, AUTH_IMPL_PAM);
++            checkingFace = false;
+         }
+     });
+ }
+@@ -115,11 +130,12 @@ bool CPam::auth() {
+         return false;
+     }
+
+-    int ret = pam_start(m_sPamModule.c_str(), m_username.c_str(), &localConv, &handle);
++    const auto& module = m_sConversationState.checkingFace ? m_sFaceModule : m_sPamModule;
++    int         ret    = pam_start(module.c_str(), m_username.c_str(), &localConv, &handle);
+
+     if (ret != PAM_SUCCESS) {
+         m_sConversationState.failText = "pam_start failed";
+-        Log::logger->log(Log::ERR, "auth: pam_start failed for {}", m_sPamModule);
++        Log::logger->log(Log::ERR, "auth: pam_start failed for {}", module);
+         return false;
+     }
+
+@@ -132,12 +148,12 @@ bool CPam::auth() {
+     if (ret != PAM_SUCCESS) {
+         if (!m_sConversationState.failTextFromPam)
+             m_sConversationState.failText = ret == PAM_AUTH_ERR ? "Authentication failed" : "pam_authenticate failed";
+-        Log::logger->log(Log::ERR, "auth: {} for {}", m_sConversationState.failText, m_sPamModule);
++        Log::logger->log(Log::ERR, "auth: {} for {}", m_sConversationState.failText, module);
+         return false;
+     }
+
+     m_sConversationState.failText = "Successfully authenticated";
+-    Log::logger->log(Log::INFO, "auth: authenticated for {}", m_sPamModule);
++    Log::logger->log(Log::INFO, "auth: authenticated for {}", module);
+
+     return true;
+ }
+@@ -151,6 +167,18 @@ void CPam::waitForInput() {
+     m_bBlockInput = true;
+ }
+
++void CPam::retry() {
++    std::unique_lock<std::mutex> lk(m_sConversationState.inputMutex);
++
++    if (m_sFaceModule.empty() || !m_sConversationState.inputRequested)
++        return;
++
++    m_sConversationState.retryRequested    = true;
++    m_sConversationState.inputRequested    = false;
++    m_sConversationState.waitingForPamAuth = true;
++    m_sConversationState.inputSubmittedCondition.notify_all();
++}
++
+ void CPam::handleInput(const std::string& input) {
+     std::unique_lock<std::mutex> lk(m_sConversationState.inputMutex);
+
+@@ -181,10 +209,14 @@ void CPam::terminate() {
+         m_thread.join();
+ }
+
+-void CPam::resetConversation() {
++void CPam::resetConversation(bool checkingFace) {
++    std::unique_lock<std::mutex> lk(m_sConversationState.inputMutex);
++
+     m_sConversationState.input             = "";
+-    m_sConversationState.waitingForPamAuth = false;
++    m_sConversationState.waitingForPamAuth = checkingFace;
++    m_sConversationState.checkingFace      = checkingFace;
+     m_sConversationState.inputRequested    = false;
++    m_sConversationState.retryRequested    = false;
+     m_sConversationState.failTextFromPam   = false;
+     m_bBlockInput = false;
+ }
+diff --git a/src/auth/Pam.hpp b/src/auth/Pam.hpp
+index a526db9..fce3749 100644
+--- a/src/auth/Pam.hpp
++++ b/src/auth/Pam.hpp
+@@ -22,12 +22,15 @@ class CPam : public IAuthImplementation {
+         bool                    waitingForPamAuth = false;
+         bool                    inputRequested    = false;
+         bool                    failTextFromPam   = false;
++        bool                    retryRequested   = false;
++        bool                    checkingFace     = false;
+         std::function<void()>   waitForInput      = []() {};
+     };
+
+     CPam();
+
+     void waitForInput();
++    void retry();
+
+     virtual ~CPam();
+     virtual eAuthImplementations getImplType() {
+@@ -46,9 +49,10 @@ class CPam : public IAuthImplementation {
+
+     bool                  m_bBlockInput = false;
+
+-    std::string           m_sPamModule = "";
++    std::string           m_sPamModule  = "";
++    std::string           m_sFaceModule = "";
+     std::string           m_username   = "";
+
+     bool                  auth();
+-    void                  resetConversation();
++    void                  resetConversation(bool checkingFace);
+ };
+diff --git a/src/core/hyprlock.cpp b/src/core/hyprlock.cpp
+index 9a66eea..01d6a2d 100644
+--- a/src/core/hyprlock.cpp
++++ b/src/core/hyprlock.cpp
+@@ -667,6 +667,8 @@ void CHyprlock::handleKeySym(xkb_keysym_t sym, bool composed) {
+         Log::logger->log(Log::INFO, "Clearing password buffer");
+
+         m_sPasswordState.passBuffer = "";
++    } else if (SYM == XKB_KEY_F5) {
++        g_pAuth->retryPam();
+     } else if (SYM == XKB_KEY_Return || SYM == XKB_KEY_KP_Enter) {
+         Log::logger->log(Log::INFO, "Authenticating");
+
+diff --git a/src/renderer/widgets/Label.cpp b/src/renderer/widgets/Label.cpp
+index 1df4eb4..8664d5c 100644
+--- a/src/renderer/widgets/Label.cpp
++++ b/src/renderer/widgets/Label.cpp
+@@ -3,11 +3,13 @@
+ #include "../AsyncResourceManager.hpp"
+ #include "../../helpers/Log.hpp"
+ #include "../../core/hyprlock.hpp"
++#include "../../auth/Auth.hpp"
+ #include "../../helpers/Color.hpp"
+ #include "../../helpers/MiscFunctions.hpp"
+ #include "../../config/ConfigDataValues.hpp"
+ #include "src/defines.hpp"
+ #include <hyprlang.hpp>
++#include <linux/input-event-codes.h>
+ #include <stdexcept>
+
+ CLabel::~CLabel() {
+@@ -181,8 +183,16 @@ CBox CLabel::getBoundingBoxWl() const {
+ }
+
+ void CLabel::onClick(uint32_t button, bool down, const Vector2D& pos) {
+-    if (down && !onclickCommand.empty())
+-        spawnAsync(onclickCommand);
++    if (!down || onclickCommand.empty())
++        return;
++
++    if (onclickCommand == "retry_pam") {
++        if (button == BTN_LEFT)
++            g_pAuth->retryPam();
++        return;
++    }
++
++    spawnAsync(onclickCommand);
+ }
+
+ void CLabel::onHover(const Vector2D& pos) {

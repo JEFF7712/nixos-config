@@ -8,6 +8,15 @@ final: prev: {
   matrix-playback = final.callPackage ../pkgs/matrix-playback { };
   folio-page = final.callPackage ../pkgs/folio-page { };
   seg6-ws = final.callPackage ../pkgs/seg6-ws { };
+  hyprlock = prev.hyprlock.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [
+      ./hyprlock-retry-pam.patch
+      ./hyprlock-face-button.patch
+    ];
+    postInstall = (old.postInstall or "") + ''
+      install -Dm644 ${./tabler-face-id.LICENSE} "$out/share/licenses/hyprlock/Tabler-Face-ID"
+    '';
+  });
   # Upstream hardcodes AnchorNone; settings.json / niri layer-rules cannot move it.
   # Shared between security.wrappers.vicinae-input-server and home-manager so
   # laptop builds Vicinae once instead of twice.
