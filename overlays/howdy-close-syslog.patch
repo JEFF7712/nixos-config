@@ -1,0 +1,14 @@
+diff --git a/howdy/src/pam/main.cc b/howdy/src/pam/main.cc
+--- a/howdy/src/pam/main.cc
++++ b/howdy/src/pam/main.cc
+@@ -199,6 +199,10 @@ auto identify(pam_handle_t *pamh, int flags, int argc, const char **argv,
+               bool ask_auth_tok) -> int {
+   INIReader config(CONFIG_FILE_PATH);
+   openlog("pam_howdy", 0, LOG_AUTHPRIV);
++  // libc retains the tag pointer, which becomes invalid when PAM unloads us.
++  struct SyslogScope {
++    ~SyslogScope() { closelog(); }
++  } syslog_scope;
+
+   // Error out if we could not read the config file
+   if (config.ParseError() != 0) {
