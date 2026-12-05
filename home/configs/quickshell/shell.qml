@@ -931,10 +931,7 @@ ShellRoot {
     }
 
     function activateProfile(name: string): void {
-        // Detach with setsid -f and redirect all stdio so the child survives
-        // if quickshell-bar restarts and can't be killed by SIGPIPE.
-        switcherExecProc.command = ["bash", "-c", "setsid -f switch-profile \"$1\" </dev/null >/dev/null 2>&1", "--", name];
-        switcherExecProc.running = true;
+        Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/switch-profile", "--background", name]);
         root.closeProfileSwitcher();
     }
 
@@ -969,11 +966,6 @@ ShellRoot {
                 root.switcherActiveProfile = text.trim();
             }
         }
-    }
-
-    Process {
-        id: switcherExecProc
-        command: ["true"]
     }
 
     Variants {

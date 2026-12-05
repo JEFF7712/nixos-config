@@ -87,6 +87,11 @@ profile_status() {
 }
 
 case "${1:-}" in
+  --background)
+    [ $# -eq 2 ] || { echo "Usage: switch-profile --background NAME" >&2; exit 1; }
+    exec systemd-run --user --collect --quiet --description="Switch desktop profile to $2" -- \
+      "$SCRIPT_DIR/profile-transition" switch "$2"
+    ;;
   --startup)
     shift
     [ $# -le 1 ] || { echo "Usage: switch-profile --startup [NAME]" >&2; exit 1; }

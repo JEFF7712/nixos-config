@@ -675,6 +675,7 @@ apply_wallpaper_theme() {
   # renderer output before staging adapters read runtime-theme-profile/variant.
   write_profile_value_atomic "$theme_stage/profiles/runtime-theme-profile" "$profile"
   write_profile_value_atomic "$theme_stage/profiles/runtime-theme-variant" "$variant"
+  stage_luciole_colors "$theme_stage/home/.config" || return 1
 
   # Render every adapter-owned file against the private generation tree. Once
   # publication accepts the generation, only reloads and application signals
@@ -978,11 +979,11 @@ apply_profile_appearance_files() {
   local gtk_theme icon_theme kitty_opacity
   local trail_delay trail_decay_min trail_decay_max trail_threshold
   local blink_interval visual_bell
-  local hypr_fade hypr_dots
+  local hypr_fade hypr_dots luciole_reduce_animations
   appearance=$(profile_manifest_transition_json "$profile" appearance)
   IFS=$'\t' read -r gtk_theme icon_theme kitty_opacity \
     trail_delay trail_decay_min trail_decay_max trail_threshold \
-    blink_interval visual_bell hypr_fade hypr_dots < <(
+    blink_interval visual_bell hypr_fade hypr_dots luciole_reduce_animations < <(
     jq -r --arg variant "$variant" '
       [ (if $variant == "light" then (.gtkThemeLight // .gtkTheme) else .gtkTheme end),
         (if $variant == "light" then (.iconThemeLight // .iconTheme) else .iconTheme end),
@@ -994,7 +995,8 @@ apply_profile_appearance_files() {
         (.kittyCursorTrail.blinkInterval // "-1"),
         (.kittyCursorTrail.visualBellDuration // 0),
         (.motion.hyprlockFade // 4),
-        (.motion.hyprlockDots // 2) ] | @tsv' <<< "$appearance"
+        (.motion.hyprlockDots // 2),
+        ((.motion.launcherFadeMs // 140) <= 100) ] | @tsv' <<< "$appearance"
   )
 
   set_gtk_setting "$config_root/gtk-3.0/settings.ini" gtk-theme-name "$gtk_theme"
@@ -1022,6 +1024,7 @@ apply_profile_appearance_files() {
     set_kitty_conf_key "$config_root/kitty/kitty.conf" visual_bell_duration "$visual_bell"
     sync_kitty_agent_transparent_colors "$config_root/kitty"
   fi
+  stage_luciole_appearance "$config_root" "$profile" "$kitty_opacity" "$luciole_reduce_animations"
 
   write_hyprlock_motion "$config_root/hypr/profile-motion.conf" "$hypr_fade" "$hypr_dots"
 }
@@ -1041,6 +1044,33 @@ apply_profile_cursor_files() {
     mkdir -p "$(dirname "$icons_default")"
     printf '[Icon Theme]\nName=Default\nInherits=%s\n' "$cursor" > "$icons_default"
   fi
+}
+
+stage_luciole_appearance() {
+  local config_root="$1" profile="$2" opacity=1.0
+  local live="$CONFIG_HOME/luciole/config.toml"
+  local generated='# Managed by desktop profiles'
+  if [ -e "$live" ] && ! grep -Fxq "$generated" "$live"; then
+    return 0
+  fi
+  if [ "$profile" = clean ]; then
+    opacity="$3"
+  fi
+  mkdir -p "$config_root/luciole"
+  printf '%s\n[browser]\nbackground_opacity = %s\nflat_surfaces = true\nreduce_animations = %s\n' \
+    "$generated" "$opacity" "$4" \
+    > "$config_root/luciole/config.toml"
+}
+
+stage_luciole_colors() {
+  local config_root="$1" palette="$1/gtk-3.0/noctalia.css"
+  local -a kitty_palette=()
+  [ -s "$palette" ] || return 0
+  if [ -s "$config_root/kitty/colors.conf" ]; then
+    kitty_palette=("$config_root/kitty/colors.conf")
+  fi
+  python3 "$(dirname "$PROFILE_COMMON_PATH")/luciole-colors.py" \
+    "$palette" "$config_root/luciole/colors.toml" "${kitty_palette[@]}"
 }
 
 stage_profile_core_files() {
@@ -1092,6 +1122,7 @@ EOF
   apply_profile_cursor_files "$stage_config" "$profile"
   apply_profile_font_files "$stage_config" "$profile"
   apply_profile_appearance_files "$stage_config" "$profile" "$variant"
+  stage_luciole_colors "$stage_config"
 }
 
 # nudge_gtk_reload

@@ -60,7 +60,7 @@ PanelWindow {
         // shell, and must not be stopped when the shell is restarted.
         const path = [home + "/.local/bin", home + "/.cargo/bin", Quickshell.env("PATH") || "/usr/local/bin:/usr/bin"].join(":");
         if (result.kind === "profile") {
-            Machine.detach([home + "/.local/bin/switch-profile", result.profile]);
+            Quickshell.execDetached([home + "/.local/bin/switch-profile", "--background", result.profile]);
         } else if (result.kind === "window") {
             Niri.focusWindow(result.window.id);
         } else if (result.kind === "project") {

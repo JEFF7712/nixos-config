@@ -20,6 +20,12 @@ COMPATIBILITY_MAPPINGS=(
 )
 readonly -a COMPATIBILITY_MAPPINGS
 
+cat >> "$profiles/new/gtk-3.0-light.css" <<'EOF'
+@define-color accent_color #3957a1;
+@define-color window_bg_color #f1f0ef;
+@define-color window_fg_color #222222;
+EOF
+
 HOME="$home" \
 XDG_CONFIG_HOME="$home/.config" \
 PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" \
@@ -37,8 +43,10 @@ assert_eq "$profiles/new/niri-overrides.kdl" \
   "Niri override points to the target profile"
 assert_log_contains "verify-quickshell active=old" \
   "post-start target bar readiness is verified before active profile commit"
-assert_eq 'gtk-new-light' "$(cat "$home/.config/gtk-3.0/noctalia.css")" \
+assert_eq "$(cat "$profiles/new/gtk-3.0-light.css")" "$(cat "$home/.config/gtk-3.0/noctalia.css")" \
   "old-to-new switch installs the target variant GTK colors"
+assert_eq 'primary = "#3957a1"' "$(grep '^primary = ' "$home/.config/luciole/colors.toml")" \
+  "old-to-new switch publishes the target variant Luciole palette"
 if ! rg -Fq 'profile-publish' "$REPO_ROOT/home/scripts/profile-transition"; then
   printf 'FAIL: profile transitions do not publish their staged theme through profile-publish\n' >&2
   exit 1

@@ -106,6 +106,10 @@
       url = "github:vicinaehq/vicinae";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    luciole = {
+      url = "github:noctalia-dev/luciole/v1.0.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     asus-numberpad-driver = {
       url = "github:asus-linux-drivers/asus-numberpad-driver/v7.0.0";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -124,7 +128,7 @@
       system = "x86_64-linux";
       overlays = import ./overlays {
         inherit nix-vscode-extensions;
-        inherit (inputs) vicinae;
+        inherit (inputs) luciole vicinae;
       };
 
       pkgs = import nixpkgs {

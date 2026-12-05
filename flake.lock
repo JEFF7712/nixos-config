@@ -597,6 +597,27 @@
         "type": "github"
       }
     },
+    "luciole": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796336507,
+        "narHash": "sha256-RG+wFLJzWI58MYYsb4v0D716NYIXMO8vHc/CYX0OqV0=",
+        "owner": "noctalia-dev",
+        "repo": "luciole",
+        "rev": "785dcadc9e39d3f1b8aaad7866c1285a4be66460",
+        "type": "github"
+      },
+      "original": {
+        "owner": "noctalia-dev",
+        "ref": "v1.0.0",
+        "repo": "luciole",
+        "type": "github"
+      }
+    },
     "mercury-cli": {
       "inputs": {
         "flake-utils": "flake-utils_5",
@@ -901,6 +922,7 @@
         "import-tree": "import-tree",
         "intentd": "intentd",
         "lanzaboote": "lanzaboote",
+        "luciole": "luciole",
         "mercury-cli": "mercury-cli",
         "nix-agent": "nix-agent",
         "nix-index-database": "nix-index-database",
