@@ -71,6 +71,7 @@ in
       spicetify-cli
       spotifyLauncher
       zathura
+      luciole
     ];
 
     programs.firefox = {
@@ -79,19 +80,35 @@ in
       profiles."09longn9.default-release" = { };
     };
 
+    # Both file managers ship a FileManager1 activator for browser “Show in Folder”.
+    xdg.dataFile."dbus-1/services/org.freedesktop.FileManager1.service".source =
+      "${pkgs.luciole}/share/dbus-1/services/dev.noctalia.luciole.FileManager1.service";
+
     xdg.mimeApps = {
       enable = true;
       associations.added = {
-        "inode/directory" = [ "thunar.desktop" ];
-        "application/x-directory" = [ "thunar.desktop" ];
+        "inode/directory" = [
+          "dev.noctalia.luciole.desktop"
+          "thunar.desktop"
+        ];
+        "application/x-directory" = [
+          "dev.noctalia.luciole.desktop"
+          "thunar.desktop"
+        ];
         "application/pdf" = [
           "org.pwmt.zathura.desktop"
           "firefox.desktop"
         ];
       };
       defaultApplications = {
-        "inode/directory" = "thunar.desktop";
-        "application/x-directory" = "thunar.desktop";
+        "inode/directory" = [
+          "dev.noctalia.luciole.desktop"
+          "thunar.desktop"
+        ];
+        "application/x-directory" = [
+          "dev.noctalia.luciole.desktop"
+          "thunar.desktop"
+        ];
         "text/html" = "firefox.desktop";
         "x-scheme-handler/http" = "firefox.desktop";
         "x-scheme-handler/https" = "firefox.desktop";

@@ -135,6 +135,7 @@ window-rule {
     match app-id="Alacritty"
     match app-id="kitty"
     match app-id="thunar"
+    match app-id=r#"^dev\.noctalia\.luciole$"#
     open-maximized false
 }
 window-rule {
@@ -174,7 +175,8 @@ binds {
     Mod+F { spawn "firefox"; }
     Mod+W { spawn-sh "systemctl --user is-active --quiet folio-shell.service || waypaper"; }
     Mod+S { spawn "spotify"; }
-    Mod+E { spawn "thunar"; }
+    Mod+E hotkey-overlay-title="Open File Manager" { spawn-sh "if command -v luciole >/dev/null; then exec luciole; fi; exec thunar"; }
+    Mod+Shift+E hotkey-overlay-title="Open Thunar" { spawn "thunar"; }
     Mod+Alt+C { spawn "code"; }
     Mod+B { spawn "toggle-bar"; }
     Mod+G hotkey-overlay-title="Toggle Focus/Performance Mode" { spawn "toggle-focus"; }

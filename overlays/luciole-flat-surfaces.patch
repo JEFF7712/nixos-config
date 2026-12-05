@@ -1,0 +1,96 @@
+diff --git a/src/app/page/browser_page.cpp b/src/app/page/browser_page.cpp
+index eda4a72..9688cb4 100644
+--- a/src/app/page/browser_page.cpp
++++ b/src/app/page/browser_page.cpp
+@@ -2347,6 +2347,12 @@ void BrowserPage::applySettings(const luciole::BrowserSettings& settings, bool f
+     }
+   }
+-  if (m_body && (force || before.backgroundOpacity != settings.backgroundOpacity)) {
+-    m_body->setFill(colorSpecFromRole(ColorRole::Surface, static_cast<float>(settings.backgroundOpacity)));
++  if (m_body && (force || before.backgroundOpacity != settings.backgroundOpacity
++                 || before.flatSurfaces != settings.flatSurfaces)) {
++    m_body->setFill(colorSpecFromRole(
++        ColorRole::Surface, settings.flatSurfaces ? 0.0F : static_cast<float>(settings.backgroundOpacity)
++    ));
++  }
++  if (m_viewSwitch) {
++    m_viewSwitch->setSurfaceOpacity(settings.flatSurfaces ? 0.0F : 1.0F);
+   }
+   if (force || before.folderSizeLimit != settings.folderSizeLimit) {
+@@ -3084,5 +3090,7 @@ void BrowserPage::buildScene() {
+           {.out = &m_body,
+            .align = FlexAlign::Stretch,
+-           .fill = colorSpecFromRole(ColorRole::Surface, static_cast<float>(m_savedSettings.backgroundOpacity)),
++           .fill = colorSpecFromRole(
++               ColorRole::Surface, m_savedSettings.flatSurfaces ? 0.0F : static_cast<float>(m_savedSettings.backgroundOpacity)
++           ),
+            .clipChildren = true,
+            .participatesInLayout = false},
+@@ -3295,5 +3303,8 @@ std::unique_ptr<Flex> BrowserPage::buildToolbar() {
+                },
+            // Same pill colour as the address and search fields; the default track is the chrome colour.
+-           .configure = [](Segmented& view) { view.setSurfaceRole(ColorRole::SurfaceContainerHigh); }}
++           .configure = [this](Segmented& view) {
++             view.setSurfaceRole(ColorRole::SurfaceContainerHigh);
++             view.setSurfaceOpacity(m_savedSettings.flatSurfaces ? 0.0F : 1.0F);
++           }}
+       ),
+       m_operations.buildButton(),
+diff --git a/src/app/page/location_bar_controller.cpp b/src/app/page/location_bar_controller.cpp
+index 3c519f8..a21e07b 100644
+--- a/src/app/page/location_bar_controller.cpp
++++ b/src/app/page/location_bar_controller.cpp
+@@ -404,4 +404,7 @@ void LocationBarController::sync() {
+     m_filterInput->setValue(m_page.browser().searchQuery());
+   }
++  const auto fill = colorSpecFromRole(ColorRole::SurfaceContainerHigh, m_page.settings().flatSurfaces ? 0.0F : 1.0F);
++  m_locationArea->setFill(fill);
++  m_searchArea->setFill(fill);
+   // Fields are borderless pills on the chrome; only focus and errors draw an outline.
+   if (m_page.dispatcher().focusedArea() == m_filterInput->inputArea()) {
+diff --git a/src/app/page/preview_controller.cpp b/src/app/page/preview_controller.cpp
+index d33539b..de6f9ee 100644
+--- a/src/app/page/preview_controller.cpp
++++ b/src/app/page/preview_controller.cpp
+@@ -187,5 +187,8 @@ void PreviewController::layoutPane(bool show) {
+     const auto& snapshot = m_preview.snapshot();
+     m_view->setVisible(true);
+-    m_view->setFill(colorSpecFromRole(ColorRole::Surface, static_cast<float>(m_page.settings().backgroundOpacity)));
++    const auto& settings = m_page.settings();
++    m_view->setFill(colorSpecFromRole(
++        ColorRole::Surface, settings.flatSurfaces ? 0.0F : static_cast<float>(settings.backgroundOpacity)
++    ));
+     m_view->sync(
+         snapshot, m_bounds->width, m_bounds->height,
+diff --git a/src/config/settings.cpp b/src/config/settings.cpp
+index a7c9815..af81017 100644
+--- a/src/config/settings.cpp
++++ b/src/config/settings.cpp
+@@ -563,4 +563,5 @@ namespace {
+       describe(P::TerminalCommand, "terminal_command", [](S& s) -> auto& { return s.terminalCommand; }),
+       describe(P::Keybinds, "keybinds", [](S& s) -> auto& { return s.keybinds; }),
++      describe(P::FlatSurfaces, "flat_surfaces", [](S& s) -> auto& { return s.flatSurfaces; }),
+   };
+   constexpr std::size_t kPreferenceCount = std::tuple_size_v<decltype(kPreferences)>;
+diff --git a/src/config/settings.h b/src/config/settings.h
+index c541fab..d84f95e 100644
+--- a/src/config/settings.h
++++ b/src/config/settings.h
+@@ -53,4 +53,5 @@ namespace luciole {
+     bool showFolderInTitle = true; // Browser windows title themselves after the shown folder.
+     ColorScheme colorScheme = ColorScheme::Auto;
++    bool flatSurfaces = false;
+     double backgroundOpacity = 1.0; // 0 (clear) to 1 (opaque) for the window background.
+     double cornerRadiusScale = 1.0; // 0 (square) to 2; 1 is the default rounding.
+@@ -208,4 +209,5 @@ namespace luciole {
+     TerminalCommand,
+     Keybinds,
++    FlatSurfaces,
+     Count
+   };
+@@ -261,4 +263,5 @@ namespace luciole {
+     static constexpr PreferenceKey<bool> ShowFolderInTitle{Id::ShowFolderInTitle};
+     static constexpr PreferenceKey<luciole::ColorScheme> ColorScheme{Id::ColorScheme};
++    static constexpr PreferenceKey<bool> FlatSurfaces{Id::FlatSurfaces};
+     static constexpr PreferenceKey<double> BackgroundOpacity{Id::BackgroundOpacity};
+     static constexpr PreferenceKey<double> CornerRadiusScale{Id::CornerRadiusScale};

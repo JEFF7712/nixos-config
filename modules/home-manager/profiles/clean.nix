@@ -157,6 +157,7 @@ in
         // wallpaper-tinted blur (xray is fine on real windows).
         window-rule {
             match app-id="kitty"
+            match app-id=r#"^dev\.noctalia\.luciole$"#
             opacity 0.9
             background-effect {
                 blur true

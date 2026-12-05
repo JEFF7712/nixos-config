@@ -3,7 +3,7 @@
 mkdir -p "$profiles" "$bin_dir" "$persistent_pid_dir"
 
 for utility in awk bash basename cat chmod cp cut date dirname env find flock grep head install ln mkdir \
-  mktemp mv paste readlink realpath rm rmdir sed seq sha256sum shuf sleep sort stat tail tar touch tr xargs; do
+  mktemp mv paste python3 readlink realpath rm rmdir sed seq sha256sum shuf sleep sort stat tail tar touch tr xargs; do
   utility_path=$(command -v "$utility")
   ln -s "$utility_path" "$bin_dir/$utility"
 done
