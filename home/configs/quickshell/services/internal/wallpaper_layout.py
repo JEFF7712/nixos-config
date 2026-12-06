@@ -17,7 +17,7 @@ import numpy as np
 from numpy.typing import NDArray
 from PIL import Image, ImageOps
 
-VERSION = 16
+VERSION = 17
 CLEAR_EDGE_DENSITY = 0.025
 CLEAR_COLOR_SPREAD = 0.04
 # The gap between split panels must be this much busier than the panels themselves.
@@ -169,14 +169,10 @@ def hex_color(color: RGB) -> str:
     return "#" + "".join(f"{round(float(v) * 255):02x}" for v in color)
 
 
-def backdrop_opacity(pixels: RGB, foreground: RGB, accent: RGB, backing: RGB) -> float:
+def backdrop_opacity(pixels: RGB, foreground: RGB, backing: RGB) -> float:
     for opacity in np.linspace(0, 1, 41):
         background = pixels * (1 - opacity) + backing * opacity
-        dimmed_text = foreground * 0.72 + background * 0.28
-        if (
-            np.min(contrast(dimmed_text, background)) >= 4.5
-            and np.min(contrast(accent, background)) >= 4.5
-        ):
+        if np.min(contrast(foreground, background)) >= 4.5:
             return round(float(opacity), 3)
     return 1.0
 
@@ -482,12 +478,12 @@ def choose_layout(
                     ),
                 )
             )
-            # Full-resolution channel extrema keep small bright details out of the downsampling blind spot.
-            ranges = np.asarray(region.getextrema(), dtype=float).reshape(3, 2) / 255
-            extrema = np.array(list(itertools.product(*ranges)))
-            opacity = max(
-                opacity, backdrop_opacity(extrema, foreground, accent, backing)
-            )
+            # Contrast against the actual background behind the panel, not worst-case pixels.
+            pixels = np.asarray(region, dtype=float) / 255
+            if pixels.size == 0:
+                continue
+            mean_color = pixels.reshape(-1, 3).mean(axis=0, keepdims=True)
+            opacity = max(opacity, backdrop_opacity(mean_color, foreground, backing))
         result.update(
             {
                 "backdropOpacity": opacity,

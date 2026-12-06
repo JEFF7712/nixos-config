@@ -132,6 +132,7 @@ ShellRoot {
     property string moduleAnimationStyle: "fade"
     property string motionStyle: "default"
     property bool showWorkspaceIndicator: true
+    property bool iconOnlyHover: false
     property bool showIdleGreeting: false
     property bool popupAttachToBar: false
     property string popupAnimationStyle: "softPop"
@@ -184,6 +185,7 @@ ShellRoot {
             moduleAnimationStyle: "fade",
             motionStyle: "default",
             showWorkspaceIndicator: true,
+            iconOnlyHover: false,
             showIdleGreeting: false,
             osdMs: 120,
             dividerColor: "#1affffff",
@@ -276,6 +278,8 @@ ShellRoot {
                     next.motionStyle = theme.motionStyle;
                 if (theme.showWorkspaceIndicator)
                     next.showWorkspaceIndicator = theme.showWorkspaceIndicator === "true";
+                if (theme.iconOnlyHover)
+                    next.iconOnlyHover = theme.iconOnlyHover === "true";
                 if (theme.showIdleGreeting)
                     next.showIdleGreeting = theme.showIdleGreeting === "true";
                 if (theme.osdMs !== undefined && theme.osdMs !== "")
@@ -461,6 +465,7 @@ ShellRoot {
             moduleAnimationStyle: root.moduleAnimationStyle
             motionStyle: root.motionStyle
             showWorkspaceIndicator: root.showWorkspaceIndicator
+            iconOnlyHover: root.iconOnlyHover
             dividerColor: root.dividerColor
             barBorderColor: root.barBorderColor
             barInnerHighlight: root.barInnerHighlight
