@@ -51,6 +51,8 @@ in
       barMarginTop = "7";
       exclusiveZoneOffset = "-3";
       barRadius = "10";
+      barBorder = "#00000000";
+      barInnerHighlight = "#00000000";
       pillBg = "#00000000";
       pillBorder = "#00000000";
       showClockDate = "false";
@@ -58,6 +60,7 @@ in
       popupAnimationStyle = "quickFade";
       motionStyle = "dry";
       showWorkspaceIndicator = "true";
+      iconOnlyHover = "true";
       showIdleGreeting = "true";
       barFont = "JetBrainsMono Nerd Font";
     };

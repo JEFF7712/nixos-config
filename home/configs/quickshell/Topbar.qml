@@ -58,6 +58,7 @@ PanelWindow {
     property string moduleAnimationStyle: "fade"
     property string motionStyle: "default"
     property bool showWorkspaceIndicator: true
+    property bool iconOnlyHover: false
     readonly property bool dryMotion: motionStyle === "dry"
     readonly property int hoverMs: dryMotion ? 150 : 240
     readonly property int valueMs: dryMotion ? 120 : 160
@@ -485,9 +486,9 @@ PanelWindow {
             Rectangle {
                 anchors.fill: parent
                 radius: topbarWindow.flatMode ? 0 : 10
-                color: clockMouse.pressed ? Qt.rgba(1, 1, 1, 0.12) : clockMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : topbarWindow.pillBg
+                color: topbarWindow.iconOnlyHover ? topbarWindow.pillBg : (clockMouse.pressed ? Qt.rgba(1, 1, 1, 0.12) : clockMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : topbarWindow.pillBg)
                 border.width: topbarWindow.flatMode ? 0 : 1
-                border.color: clockMouse.containsMouse ? Qt.rgba(topbarWindow.themeAccent.r, topbarWindow.themeAccent.g, topbarWindow.themeAccent.b, 0.55) : topbarWindow.pillBorder
+                border.color: topbarWindow.iconOnlyHover ? topbarWindow.pillBorder : (clockMouse.containsMouse ? Qt.rgba(topbarWindow.themeAccent.r, topbarWindow.themeAccent.g, topbarWindow.themeAccent.b, 0.55) : topbarWindow.pillBorder)
 
                 Behavior on color {
                     ColorAnimation {
@@ -512,7 +513,13 @@ PanelWindow {
                     id: clockTime
                     Layout.alignment: Qt.AlignHCenter
                     text: Qt.formatTime(new Date(), "h:mm AP")
-                    color: topbarWindow.themeAccent
+                    color: topbarWindow.iconOnlyHover ? (clockMouse.containsMouse ? topbarWindow.themeAccent : Qt.rgba(topbarWindow.themeFg.r, topbarWindow.themeFg.g, topbarWindow.themeFg.b, 0.55)) : topbarWindow.themeAccent
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: topbarWindow.hoverMs
+                            easing.type: Easing.OutCubic
+                        }
+                    }
                     font {
                         family: topbarWindow.barFont
                         pixelSize: 12
@@ -582,7 +589,7 @@ PanelWindow {
             Rectangle {
                 anchors.fill: parent
                 radius: mediaPill.flat ? 0 : 10
-                color: mediaMouse.pressed ? Qt.rgba(1, 1, 1, 0.12) : mediaMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : topbarWindow.pillBg
+                color: topbarWindow.iconOnlyHover ? topbarWindow.pillBg : (mediaMouse.pressed ? Qt.rgba(1, 1, 1, 0.12) : mediaMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : topbarWindow.pillBg)
                 Behavior on color {
                     ColorAnimation {
                         duration: topbarWindow.hoverMs
@@ -591,7 +598,7 @@ PanelWindow {
                 }
 
                 border.width: mediaPill.flat ? 0 : 1
-                border.color: mediaMouse.containsMouse ? Qt.rgba(mediaPill.tint.r, mediaPill.tint.g, mediaPill.tint.b, 0.55) : topbarWindow.pillBorder
+                border.color: topbarWindow.iconOnlyHover ? topbarWindow.pillBorder : (mediaMouse.containsMouse ? Qt.rgba(mediaPill.tint.r, mediaPill.tint.g, mediaPill.tint.b, 0.55) : topbarWindow.pillBorder)
                 Behavior on border.color {
                     ColorAnimation {
                         duration: topbarWindow.hoverMs
@@ -613,7 +620,7 @@ PanelWindow {
                     anchors.fill: parent
                     radius: parent.radius
                     color: mediaPill.tint
-                    opacity: mediaMouse.containsMouse ? 0.18 : 0.0
+                    opacity: !topbarWindow.iconOnlyHover && mediaMouse.containsMouse ? 0.18 : 0.0
                     Behavior on opacity {
                         NumberAnimation {
                             duration: topbarWindow.hoverMs
@@ -629,7 +636,7 @@ PanelWindow {
 
                     Text {
                         text: mediaPill.playing ? "󰏤" : "󰐊"
-                        color: mediaMouse.containsMouse ? mediaPill.tint : Qt.rgba(topbarWindow.themeFg.r, topbarWindow.themeFg.g, topbarWindow.themeFg.b, 0.75)
+                        color: topbarWindow.iconOnlyHover ? (mediaMouse.containsMouse ? topbarWindow.themeAccent : Qt.rgba(topbarWindow.themeFg.r, topbarWindow.themeFg.g, topbarWindow.themeFg.b, 0.5)) : (mediaMouse.containsMouse ? mediaPill.tint : Qt.rgba(topbarWindow.themeFg.r, topbarWindow.themeFg.g, topbarWindow.themeFg.b, 0.75))
                         font {
                             family: topbarWindow.iconFont
                             pixelSize: 10
@@ -785,7 +792,7 @@ PanelWindow {
             source: topbarWindow.trayIconSource(trayRoot.trayItem ? trayRoot.trayItem.icon : "")
             implicitSize: 16
             mipmap: true
-            opacity: trayRoot.hovered ? 1.0 : 0.82
+            opacity: trayRoot.hovered ? 1.0 : (topbarWindow.iconOnlyHover ? 0.55 : 0.82)
             scale: {
                 if (topbarWindow.dryMotion)
                     return 1.0;
@@ -1010,7 +1017,7 @@ PanelWindow {
         Rectangle {
             anchors.fill: parent
             radius: statRoot.flat ? 0 : 10
-            color: statMouse.pressed ? Qt.rgba(1, 1, 1, 0.12) : statMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : topbarWindow.pillBg
+            color: topbarWindow.iconOnlyHover ? topbarWindow.pillBg : (statMouse.pressed ? Qt.rgba(1, 1, 1, 0.12) : statMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : topbarWindow.pillBg)
             Behavior on color {
                 ColorAnimation {
                     duration: topbarWindow.hoverMs
@@ -1019,7 +1026,7 @@ PanelWindow {
             }
 
             border.width: statRoot.flat ? 0 : 1
-            border.color: statMouse.containsMouse ? Qt.rgba(statRoot.tint.r, statRoot.tint.g, statRoot.tint.b, 0.55) : topbarWindow.pillBorder
+            border.color: topbarWindow.iconOnlyHover ? topbarWindow.pillBorder : (statMouse.containsMouse ? Qt.rgba(statRoot.tint.r, statRoot.tint.g, statRoot.tint.b, 0.55) : topbarWindow.pillBorder)
             Behavior on border.color {
                 ColorAnimation {
                     duration: topbarWindow.hoverMs
@@ -1041,7 +1048,7 @@ PanelWindow {
                 anchors.fill: parent
                 radius: parent.radius
                 color: statRoot.tint
-                opacity: statMouse.containsMouse ? 0.18 : 0.0
+                opacity: !topbarWindow.iconOnlyHover && statMouse.containsMouse ? 0.18 : 0.0
                 Behavior on opacity {
                     NumberAnimation {
                         duration: topbarWindow.hoverMs
@@ -1060,7 +1067,7 @@ PanelWindow {
                     Layout.preferredWidth: 16
                     Layout.preferredHeight: 16
                     Layout.alignment: Qt.AlignVCenter
-                    readonly property color iconColor: (statRoot.tintIcon || statMouse.containsMouse) ? statRoot.tint : Qt.rgba(topbarWindow.themeFg.r, topbarWindow.themeFg.g, topbarWindow.themeFg.b, 0.75)
+                    readonly property color iconColor: topbarWindow.iconOnlyHover ? (statMouse.containsMouse ? topbarWindow.themeAccent : Qt.rgba(topbarWindow.themeFg.r, topbarWindow.themeFg.g, topbarWindow.themeFg.b, 0.5)) : ((statRoot.tintIcon || statMouse.containsMouse) ? statRoot.tint : Qt.rgba(topbarWindow.themeFg.r, topbarWindow.themeFg.g, topbarWindow.themeFg.b, 0.75))
                     readonly property real glyphScale: {
                         if (topbarWindow.dryMotion)
                             return 1.0;

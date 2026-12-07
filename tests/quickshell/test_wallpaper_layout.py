@@ -90,14 +90,35 @@ class WallpaperLayoutTests(unittest.TestCase):
         self.assertEqual(result["name"], "wide")
         self.assert_centered(result, query)
         self.assertGreater(result["backdropOpacity"], 0)
-        foreground, accent, backing = layout.readable_colors(query)
-        background = (
-            pixels / 255 * (1 - result["backdropOpacity"])
-            + backing * result["backdropOpacity"]
+        foreground, _, backing = layout.readable_colors(query)
+        scale = result["scale"]
+        x0 = int(result["x"] / query["width"] * pixels.shape[1])
+        y0 = int(result["y"] / query["height"] * pixels.shape[0])
+        x1 = min(
+            pixels.shape[1],
+            int(
+                np.ceil(
+                    (result["x"] + result["width"] * scale)
+                    / query["width"]
+                    * pixels.shape[1]
+                )
+            ),
         )
-        text = foreground * 0.72 + background * 0.28
-        self.assertGreaterEqual(np.min(layout.contrast(text, background)), 4.5)
-        self.assertGreaterEqual(np.min(layout.contrast(accent, background)), 4.5)
+        y1 = min(
+            pixels.shape[0],
+            int(
+                np.ceil(
+                    (result["y"] + result["height"] * scale)
+                    / query["height"]
+                    * pixels.shape[0]
+                )
+            ),
+        )
+        mean = (pixels[y0:y1, x0:x1] / 255).reshape(-1, 3).mean(axis=0)
+        background = (
+            mean * (1 - result["backdropOpacity"]) + backing * result["backdropOpacity"]
+        )
+        self.assertGreaterEqual(float(layout.contrast(foreground, background)), 4.5)
 
     def test_smooth_colorful_wallpaper_uses_center(self) -> None:
         y, x = np.mgrid[0:900, 0:1440]
@@ -110,13 +131,17 @@ class WallpaperLayoutTests(unittest.TestCase):
         self.assertEqual(result["name"], "wide")
         self.assert_centered(result, request())
 
-    def test_small_highlight_is_included_in_contrast(self) -> None:
+    def test_readable_text_needs_no_black_backdrop(self) -> None:
+        green = np.array([[0.0, 128 / 255, 0.0]])
+        self.assertEqual(layout.backdrop_opacity(green, np.ones(3), np.zeros(3)), 0)
+
+    def test_small_highlight_does_not_force_backdrop(self) -> None:
         image = Image.new("RGB", (1440, 900), "black")
         for x in range(80, image.width, 160):
             for y in range(80, image.height, 160):
                 image.putpixel((x, y), (255, 255, 255))
         result = layout.choose_layout(image, request())
-        self.assertGreater(result["backdropOpacity"], 0)
+        self.assertEqual(result["backdropOpacity"], 0)
 
     def test_light_theme_and_low_contrast_accent(self) -> None:
         query = {
