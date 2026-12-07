@@ -6,12 +6,12 @@
 }:
 
 {
-  options.bedroom-ledfx-mirror.enable = lib.mkEnableOption "mirror the bedroom music director's strip effect in local LedFx";
+  options.bedroom-ledfx-mirror.enable = lib.mkEnableOption "mirror the bedroom music director's strip and matrix effects in local LedFx";
 
   config = lib.mkIf config.bedroom-ledfx-mirror.enable {
     systemd.user.services.bedroom-ledfx-mirror = {
       Unit = {
-        Description = "Mirror Home Assistant's bedroom strip effect in laptop LedFx";
+        Description = "Mirror Home Assistant's bedroom strip and matrix effects in laptop LedFx";
         After = [
           "docker.service"
           "pipewire-pulse.service"
