@@ -6,6 +6,7 @@ import logging
 import os
 import signal
 import subprocess
+from collections.abc import Callable
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
@@ -122,6 +123,20 @@ def ensure_virtuals() -> None:
         ledfx("POST", f"/api/virtuals/{MATRIX}", {"segments": segments})
 
 
+def director_attributes(states: dict) -> dict:
+    """The director's attributes while it drives this LedFx, else {}."""
+    if states.get(MODE, {}).get("state") != "on":
+        return {}
+    director = states.get(DIRECTOR, {})
+    attrs = director.get("attributes", {})
+    if (
+        director.get("state") in ("unknown", "unavailable")
+        or attrs.get("external_ledfx") is not True
+    ):
+        return {}
+    return attrs
+
+
 class Mirror:
     def __init__(self, virtual: str, attribute: str) -> None:
         self.virtual = virtual
@@ -130,16 +145,8 @@ class Mirror:
         self.requested: dict | None = None
 
     def look(self, states: dict) -> dict | None:
-        if states.get(MODE, {}).get("state") != "on":
-            return None
-        director = states.get(DIRECTOR, {})
-        attrs = director.get("attributes", {})
-        looks = attrs.get(self.attribute)
-        if (
-            director.get("state") in ("unknown", "unavailable")
-            or attrs.get("external_ledfx") is not True
-            or not isinstance(looks, dict)
-        ):
+        looks = director_attributes(states).get(self.attribute)
+        if not isinstance(looks, dict):
             return None
         look = looks.get(self.virtual)
         if (
@@ -228,11 +235,47 @@ def reconcile(mirrors: list[Mirror], states: dict) -> None:
         raise failure
 
 
+class Flasher:
+    """Plays each drop flash the director publishes once, on every virtual."""
+
+    def __init__(self, virtuals: tuple[str, ...]) -> None:
+        self.virtuals = virtuals
+        self.seen: int | None = None
+
+    def forget(self) -> None:
+        """Take the next seq seen as already played."""
+        self.seen = None
+
+    def follow(self, states: dict) -> None:
+        flash = states.get(DIRECTOR, {}).get("attributes", {}).get("flash")
+        if not isinstance(flash, dict) or not isinstance(flash.get("seq"), int):
+            return
+        seq = flash["seq"]
+        previous, self.seen = self.seen, seq
+        if previous is None or seq <= previous:
+            return
+        tools = flash.get("tools")
+        if not director_attributes(states) or not isinstance(tools, dict):
+            return
+        for virtual in self.virtuals:
+            payload = tools.get(virtual)
+            if not isinstance(payload, dict):
+                continue
+            try:
+                ledfx("POST", f"/api/virtuals_tools/{virtual}", payload)
+            except (OSError, Rejected, ValueError) as error:
+                LOG.warning("Flash %s on %s failed: %s", seq, virtual, error)
+            else:
+                LOG.info("Flashed %s on %s", seq, virtual)
+
+
 async def receive(ws) -> dict:
     return json.loads(await asyncio.wait_for(ws.recv(), timeout=5))
 
 
-async def follow_ha(states: dict, changed: asyncio.Event) -> None:
+async def follow_ha(
+    states: dict, changed: asyncio.Event, on_connect: Callable[[], None]
+) -> None:
     url = urlsplit(os.environ["HASS_URL"])
     scheme = {"http": "ws", "https": "wss"}[url.scheme]
     ws_url = f"{scheme}://{url.netloc}{url.path.rstrip('/')}/api/websocket"
@@ -275,6 +318,7 @@ async def follow_ha(states: dict, changed: asyncio.Event) -> None:
                         raise RuntimeError(
                             "Home Assistant rejected the initial state request"
                         )
+                    on_connect()
                     states.update(
                         {
                             state["entity_id"]: state
@@ -314,7 +358,8 @@ async def main() -> None:
         loop.add_signal_handler(sig, stop.set)
     states: dict = {}
     changed = asyncio.Event()
-    connection = asyncio.create_task(follow_ha(states, changed))
+    flasher = Flasher((STRIP, MATRIX))
+    connection = asyncio.create_task(follow_ha(states, changed, flasher.forget))
     mirrors = [Mirror(STRIP, "strip_looks"), Mirror(MATRIX, "matrix_looks")]
     last_error = None
     try:
@@ -328,6 +373,7 @@ async def main() -> None:
                     last_error = str(error)
             else:
                 last_error = None
+            flasher.follow(states)
             try:
                 await asyncio.wait_for(changed.wait(), timeout=1)
             except TimeoutError:
