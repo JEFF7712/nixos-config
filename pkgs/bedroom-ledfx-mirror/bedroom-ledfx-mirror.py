@@ -1,4 +1,4 @@
-"""Mirror the Home Assistant music director's bedroom strip in laptop LedFx."""
+"""Mirror the Home Assistant music director's bedroom strip and matrix in laptop LedFx."""
 
 import asyncio
 import json
@@ -15,8 +15,8 @@ import websockets
 MODE = "input_boolean.bedroom_music_mode"
 DIRECTOR = "sensor.music_director_bedroom"
 STRIP = "bedroom-led-strip"
-EFFECTS = f"/api/virtuals/{STRIP}/effects"
-DEVICE = {
+MATRIX = "bedroom-matrix-2d"
+STRIP_DEVICE = {
     "id": STRIP,
     "type": "wled",
     "config": {
@@ -25,6 +25,18 @@ DEVICE = {
         "pixel_count": 91,
         "sync_mode": "DDP",
         "refresh_rate": 62,
+    },
+}
+# The laptop streamer's DDP receiver, which forwards frames to the matrix.
+MATRIX_DDP = ("127.0.0.1", 4048)
+MATRIX_DEVICE = {
+    "id": "bedroom-matrix-ddp",
+    "type": "ddp",
+    "config": {
+        "name": "Bedroom Matrix DDP",
+        "ip_address": MATRIX_DDP[0],
+        "port": MATRIX_DDP[1],
+        "pixel_count": 4096,
     },
 }
 LOG = logging.getLogger("bedroom-ledfx-mirror")
@@ -81,31 +93,72 @@ def use_output_monitor() -> None:
                 )
 
 
+def ensure_virtuals() -> None:
+    devices = ledfx("GET", "/api/devices")["devices"]
+    if STRIP not in devices:
+        ledfx("POST", "/api/devices", STRIP_DEVICE)
+    # LedFx refuses a second device with the same DDP address, so reuse one.
+    ddp = next(
+        (
+            device_id
+            for device_id, device in devices.items()
+            if device.get("type") == "ddp"
+            and (
+                device["config"].get("ip_address"),
+                device["config"].get("port", 4048),
+            )
+            == MATRIX_DDP
+        ),
+        None,
+    )
+    if ddp is None:
+        ddp = MATRIX_DEVICE["id"]
+        ledfx("POST", "/api/devices", MATRIX_DEVICE)
+    virtual = ledfx("GET", "/api/virtuals")["virtuals"].get(MATRIX)
+    if virtual is None:
+        ledfx("POST", "/api/virtuals", {"config": {"name": MATRIX, "rows": 64}})
+    segments = [[ddp, 0, 4095, False]]
+    if virtual is None or virtual.get("segments") != segments:
+        ledfx("POST", f"/api/virtuals/{MATRIX}", {"segments": segments})
+
+
 class Mirror:
-    def __init__(self) -> None:
+    def __init__(self, virtual: str, attribute: str) -> None:
+        self.virtual = virtual
+        self.attribute = attribute
+        self.effects = f"/api/virtuals/{virtual}/effects"
         self.requested: dict | None = None
 
-    def reconcile(self, look: dict | None) -> None:
-        try:
-            devices = ledfx("GET", "/api/devices")["devices"]
-        except URLError as error:
-            if isinstance(error.reason, ConnectionRefusedError):
-                if look is not None:
-                    command("docker", "start", "ledfx-laptop")
-                return
-            raise
-        if STRIP not in devices:
-            ledfx("POST", "/api/devices", DEVICE)
+    def look(self, states: dict) -> dict | None:
+        if states.get(MODE, {}).get("state") != "on":
+            return None
+        director = states.get(DIRECTOR, {})
+        attrs = director.get("attributes", {})
+        looks = attrs.get(self.attribute)
+        if (
+            director.get("state") in ("unknown", "unavailable")
+            or attrs.get("external_ledfx") is not True
+            or not isinstance(looks, dict)
+        ):
+            return None
+        look = looks.get(self.virtual)
+        if (
+            isinstance(look, dict)
+            and isinstance(look.get("type"), str)
+            and isinstance(look.get("config"), dict)
+        ):
+            return {"type": look["type"], "config": look["config"]}
+        return None
 
-        running = ledfx("GET", EFFECTS)["effect"]
+    def apply(self, look: dict | None) -> None:
+        running = ledfx("GET", self.effects)["effect"]
         if look is None:
             if running or self.requested is not None:
-                ledfx("DELETE", EFFECTS)
-                LOG.info("Cleared the bedroom strip effect")
+                ledfx("DELETE", self.effects)
+                LOG.info("Cleared the %s effect", self.virtual)
             self.requested = None
             return
 
-        use_output_monitor()
         effect_type = look["type"]
         if running.get("type") == effect_type and look == self.requested:
             return
@@ -113,7 +166,7 @@ class Mirror:
         config = look["config"]
         try:
             if running.get("type") != effect_type:
-                ledfx("POST", EFFECTS, look)
+                ledfx("POST", self.effects, look)
             else:
                 before = running["config"]
                 previous = self.requested
@@ -128,7 +181,7 @@ class Mirror:
                 }
                 if changes:
                     updated = ledfx(
-                        "PUT", EFFECTS, {"type": effect_type, "config": changes}
+                        "PUT", self.effects, {"type": effect_type, "config": changes}
                     )["effect"]["config"]
                     # LedFx 2.2.1 can return success with the old config on validation failure.
                     if any(
@@ -143,36 +196,36 @@ class Mirror:
                 error,
             )
             try:
-                ledfx("POST", EFFECTS, {"type": effect_type})
+                ledfx("POST", self.effects, {"type": effect_type})
             except Rejected:
-                ledfx("DELETE", EFFECTS)
+                ledfx("DELETE", self.effects)
                 self.requested = None
                 raise
         if running.get("type") != effect_type:
-            LOG.info("Applied %s to the bedroom strip", effect_type)
+            LOG.info("Applied %s to %s", effect_type, self.virtual)
         self.requested = look
 
 
-def strip_look(states: dict) -> dict | None:
-    if states.get(MODE, {}).get("state") != "on":
-        return None
-    director = states.get(DIRECTOR, {})
-    attrs = director.get("attributes", {})
-    looks = attrs.get("strip_looks")
-    if (
-        director.get("state") in ("unknown", "unavailable")
-        or attrs.get("external_ledfx") is not True
-        or not isinstance(looks, dict)
-    ):
-        return None
-    look = looks.get(STRIP)
-    if (
-        isinstance(look, dict)
-        and isinstance(look.get("type"), str)
-        and isinstance(look.get("config"), dict)
-    ):
-        return {"type": look["type"], "config": look["config"]}
-    return None
+def reconcile(mirrors: list[Mirror], states: dict) -> None:
+    looks = [mirror.look(states) for mirror in mirrors]
+    try:
+        ensure_virtuals()
+    except URLError as error:
+        if isinstance(error.reason, ConnectionRefusedError):
+            if any(look is not None for look in looks):
+                command("docker", "start", "ledfx-laptop")
+            return
+        raise
+    if any(look is not None for look in looks):
+        use_output_monitor()
+    failure = None
+    for mirror, look in zip(mirrors, looks):
+        try:
+            mirror.apply(look)
+        except (OSError, Rejected, ValueError) as error:
+            failure = failure or error
+    if failure is not None:
+        raise failure
 
 
 async def receive(ws) -> dict:
@@ -262,13 +315,13 @@ async def main() -> None:
     states: dict = {}
     changed = asyncio.Event()
     connection = asyncio.create_task(follow_ha(states, changed))
-    mirror = Mirror()
+    mirrors = [Mirror(STRIP, "strip_looks"), Mirror(MATRIX, "matrix_looks")]
     last_error = None
     try:
         while not stop.is_set():
             changed.clear()
             try:
-                mirror.reconcile(strip_look(states))
+                reconcile(mirrors, states)
             except (OSError, Rejected, ValueError, subprocess.SubprocessError) as error:
                 if str(error) != last_error:
                     LOG.warning("Local LedFx reconciliation failed: %s", error)
@@ -283,7 +336,7 @@ async def main() -> None:
                 connection.result()
     finally:
         connection.cancel()
-        mirror.reconcile(None)
+        reconcile(mirrors, {})
         await asyncio.gather(connection, return_exceptions=True)
 
 
