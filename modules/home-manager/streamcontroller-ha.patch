@@ -1,0 +1,19 @@
+--- a/actions/cores/base_core/base_core.py
++++ b/actions/cores/base_core/base_core.py
+@@ -33 +33,7 @@
++class EntityComboRow(ComboRow):
++    def load_initial_ui(self):
++        # Only BaseCore.on_ready can populate these rows once HA is connected.
++        pass
++
++
+ class BaseCore(ActionCore):
+@@ -86,3 +92,3 @@
+         """Get all entity rows."""
+-        self.domain_combo: ComboRow = ComboRow(
++        self.domain_combo: ComboRow = EntityComboRow(
+             self, const.SETTING_ENTITY_DOMAIN, const.EMPTY_STRING, [],
+@@ -95,2 +101,2 @@
+-        self.entity_combo: ComboRow = ComboRow(
++        self.entity_combo: ComboRow = EntityComboRow(
+             self, const.SETTING_ENTITY_ENTITY, const.EMPTY_STRING, [],

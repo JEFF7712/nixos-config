@@ -1,4 +1,4 @@
-# Stream Deck via StreamController: pinned store plugins, pages and the
+# Stream Deck via StreamController: pinned store plugins, writable pages and the
 # UsageBars plugin linked from the repo, and a user service instead of the
 # app's own XDG autostart entry.
 {
@@ -36,9 +36,12 @@ let
     com_core447_DeckPlugin =
       storePlugin "StreamController" "DeckPlugin" "e99ef07b992c4fcbf31b5f7b0dd7e17b221931ef"
         "sha256-xHpJNpi78RaHI/+RGEbS/Z4rQMp+rHPg9AxgBLKTcog=";
-    HomeAssistantPlugin =
-      storePlugin "gensyn" "HomeAssistantPlugin" "f82334d96a1cbd977614bc4773cadbf0742ab728"
-        "sha256-HSfF3bOSe6XRmP6DUGjGZs6ePnNlPa932IJL+v2LMUg=";
+    HomeAssistantPlugin = pkgs.applyPatches {
+      src =
+        storePlugin "gensyn" "HomeAssistantPlugin" "f82334d96a1cbd977614bc4773cadbf0742ab728"
+          "sha256-HSfF3bOSe6XRmP6DUGjGZs6ePnNlPa932IJL+v2LMUg=";
+      patches = [ ./streamcontroller-ha.patch ];
+    };
   };
 
   pages = [
@@ -54,6 +57,26 @@ let
     set -eu
     settings="${home}/${dataDir}/settings"
     mkdir -p "$settings/plugins/HomeAssistantPlugin"
+
+    pages="${home}/${dataDir}/pages"
+    mkdir -p "$pages/backups" "$settings/page-sources"
+    seed_page() {
+      local target="$pages/$1.json" marker="$settings/page-sources/$1" source=$2
+      if [[ ! -L "$target" && -s "$target" && -f "$marker" && $(<"$marker") == "$source" ]]; then
+        return
+      fi
+      if [[ -f "$target" ]] && ! cmp -s "$source" "$target"; then
+        cp -L "$target" "$(mktemp "$pages/backups/$1.XXXXXXXX.json")"
+      fi
+      local tmp
+      tmp=$(mktemp "$pages/.$1.XXXXXXXX")
+      install -m 600 "$source" "$tmp"
+      mv -T "$tmp" "$target"
+      printf '%s\n' "$source" > "$marker"
+    }
+    ${lib.concatMapStringsSep "\n" (
+      page: "seed_page ${page} ${../../home/configs/streamcontroller/pages/${page}.json}"
+    ) pages}
 
     merge() {
       local file=$1 filter=$2
@@ -103,15 +126,7 @@ in
       // {
         "${dataDir}/plugins/com_rupan_UsageBars".source =
           config.lib.file.mkOutOfStoreSymlink "${repoDir}/UsageBars";
-      }
-      // lib.listToAttrs (
-        map (
-          page:
-          lib.nameValuePair "${dataDir}/pages/${page}.json" {
-            source = config.lib.file.mkOutOfStoreSymlink "${repoDir}/pages/${page}.json";
-          }
-        ) pages
-      );
+      };
 
     systemd.user.services.streamcontroller = {
       Unit = {
