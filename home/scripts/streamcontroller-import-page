@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo=$(dirname "$(readlink -f "$0")")/../configs/streamcontroller/pages
+page=${1:-}
+target="$repo/$page.json"
+source="$HOME/.var/app/com.core447.StreamController/data/pages/$page.json"
+if [[ $# != 1 || "$page" == */* || ! -f "$target" ]]; then
+  printf 'Usage: streamcontroller-import-page PAGE (without .json)\n' >&2
+  exit 2
+fi
+[[ -f "$source" && ! -L "$source" ]]
+jq -e '(.keys | type) == "object"' "$source" >/dev/null
+git -C "$repo" diff --quiet HEAD -- "$page.json" || {
+  printf 'Refusing to overwrite local changes to %s.json\n' "$page" >&2
+  exit 1
+}
+cp "$source" "$target"
+git -C "$repo" diff --no-ext-diff -- "$page.json"
