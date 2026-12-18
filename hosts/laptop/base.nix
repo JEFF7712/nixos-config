@@ -147,6 +147,20 @@
   # MGLRU thrash guard: keep pages touched in the last second resident; OOM
   # (and oomd) fires instead of stalling the desktop.
   systemd.tmpfiles.rules = [ "w- /sys/kernel/mm/lru_gen/min_ttl_ms - - - - 1000" ];
+  # Bolt activity coincided with early resumes. Keep the M510 available for wake.
+  services.udev.extraRules = ''
+    ACTION=="add|change", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="046d", ATTR{idProduct}=="c548", TEST=="power/wakeup", ATTR{power/wakeup}="disabled"
+  '';
+
+  # Apply the policy to already connected receivers on a live switch.
+  system.activationScripts.boltWake = ''
+    for device in /sys/bus/usb/devices/*; do
+      [[ -w "$device/power/wakeup" && -r "$device/idVendor" && -r "$device/idProduct" ]] || continue
+      [[ "$(<"$device/idVendor")" == 046d && "$(<"$device/idProduct")" == c548 ]] || continue
+      printf 'disabled\n' > "$device/power/wakeup" || true
+    done
+  '';
+
   # logind cannot see idle inhibit; lid handling stays in Stasis (lid-close-action).
   services.logind.settings.Login = {
     HandleLidSwitch = "ignore";
