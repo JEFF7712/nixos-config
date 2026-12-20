@@ -132,6 +132,7 @@
     tela-icon-theme
     whitesur-icon-theme
     maple-mono.NF
+    prismlauncher
   ];
 
   niri.enable = true;
