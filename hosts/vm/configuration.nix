@@ -114,8 +114,11 @@
   };
   programs.nh = {
     enable = true;
+    # Agent dev shells and CI-style builds leave ~20 GiB of garbage a week on
+    # the 96 GiB disk; weekly collection let it fill to 98%.
     clean = {
       enable = true;
+      dates = "daily";
       extraArgs = "--keep-since 14d --keep 3";
     };
   };
