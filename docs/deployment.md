@@ -24,7 +24,7 @@ Detail behind the short Gotchas in `CLAUDE.md`. Read this before touching `just 
 
 ## GC, upgrades, and resource caps
 
-- `nh clean` runs daily (`--keep-since 7d --keep 3`); upgrades come from comin. There is no `nix.gc` or `system.autoUpgrade`.
+- `nh clean` runs daily (laptop `--keep-since 7d --keep 3`, VM `--keep-since 14d --keep 3`); the VM also prunes rootless podman images older than a week, weekly. Upgrades come from comin. There is no `nix.gc` or `system.autoUpgrade`.
 - Laptop Nix builds are capped for the i9-13900H / ~31G (`max-jobs = 2`, `cores = 8`).
 - `hosts/laptop/base.nix` opts the system and user slices into systemd-oomd (stock NixOS monitors nothing), so a runaway build is killed on swap/pressure instead of thrashing.
 

@@ -97,6 +97,24 @@
     };
     Install.WantedBy = [ "default.target" ];
   };
+  # Rootless podman keeps one-off image pulls (renovate -full is 7 GiB) in
+  # ~/.local/share/containers forever; virtualisation.podman.autoPrune only
+  # covers root's storage.
+  systemd.user.services.podman-image-prune = {
+    Unit.Description = "Prune unused rootless podman images";
+    Service = {
+      Type = "oneshot";
+      ExecStart = "/run/current-system/sw/bin/podman image prune --all --force --filter until=168h";
+    };
+  };
+  systemd.user.timers.podman-image-prune = {
+    Unit.Description = "Weekly rootless podman image prune";
+    Timer = {
+      OnCalendar = "weekly";
+      Persistent = true;
+    };
+    Install.WantedBy = [ "timers.target" ];
+  };
   systemd.user.tmpfiles.rules = [
     "d %h/workspace 0750 - - -"
   ];
