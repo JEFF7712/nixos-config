@@ -34,6 +34,13 @@ output "Samsung Electric Company C34J79x HNTW902351" {
     scale 1
     position x=1440 y=0
 }
+// Stacked above the laptop, not beside it: xwayland-satellite sizes the scale-2
+// eDP at 2880 px in X space, so a monitor at x=1440 overlaps it and Wine drops
+// input on the overlapping part of the window.
+output "Samsung Electric Company SAMSUNG Unknown" {
+    scale 1
+    position x=0 y=-1080
+}
 
 // --- Input ---
 input {
