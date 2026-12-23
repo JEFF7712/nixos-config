@@ -9,13 +9,15 @@
 # `--dry-run` build does, because it reports how many derivations must be
 # built vs substituted.
 #
-# On this host a normal switch builds ~150 derivations (config delta plus the
-# unfree CUDA overlay packages, which never hit the public cache); a cascade
-# is 3000+. Default threshold 800 sits well clear of both. See CLAUDE.md.
+# Only versioned packages count. A nixpkgs bump also rebuilds ~1800 generated
+# derivations (units, home-manager files, fish completions, vendored crate and
+# grammar unpacks) that take seconds; counting them deferred every lock update.
+# On this host a full bump builds ~170 packages (unfree CUDA overlays and local
+# packages never hit the public cache); a cascade is in the thousands.
 #
 # Usage:  nix-cascade-guard <flake-installable>
 # Exit:   0 safe · 10 cascade (>= threshold) · 2 dry-run/usage error
-# Env:    CASCADE_THRESHOLD (default 800)
+# Env:    CASCADE_THRESHOLD (default 400)
 set -uo pipefail
 
 ref="${1:-}"
@@ -23,7 +25,7 @@ if [ -z "$ref" ]; then
   echo "usage: nix-cascade-guard <flake-installable>" >&2
   exit 2
 fi
-threshold="${CASCADE_THRESHOLD:-800}"
+threshold="${CASCADE_THRESHOLD:-400}"
 
 if ! dry="$(nix build --dry-run "$ref" --option max-jobs 2 --option cores 8 2>&1)"; then
   echo "nix-cascade-guard: dry-run failed for $ref" >&2
@@ -31,10 +33,12 @@ if ! dry="$(nix build --dry-run "$ref" --option max-jobs 2 --option cores 8 2>&1
   exit 2
 fi
 
-count="$(printf '%s\n' "$dry" | sed -nE 's/^these ([0-9]+) derivations will be built.*/\1/p' | head -1)"
-[ -z "$count" ] && count=0
+generated='^(cargo-(package|src)|crate|vimplugin|vscode-extension|unit|hm_|X-Re)|fish-completions$|\.(tar|zip|patch|crate|deb|gz|xz|tgz|vsix|service|conf|json|diff)([.-].*)?$'
+count="$(printf '%s\n' "$dry" |
+  sed -nE '/will be built:$/,/will be fetched/ s|^  /nix/store/[a-z0-9]{32}-(.*)\.drv$|\1|p' |
+  grep -E -- '-[0-9]' | grep -cvE "$generated")" || true
 
-echo "nix-cascade-guard: $count derivations to build (threshold $threshold)" >&2
+echo "nix-cascade-guard: $count packages to build (threshold $threshold)" >&2
 if [ "$count" -ge "$threshold" ]; then
   echo "nix-cascade-guard: CASCADE — nixpkgs revision not yet in the binary cache" >&2
   exit 10

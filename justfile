@@ -32,6 +32,7 @@ check-local-bin:
 check-flake-update:
   bash checks/nix-pin-nixpkgs.bash
   bash checks/flake-update-gated.bash
+  bash checks/nix-cascade-guard.bash
 
 network-check:
   bash checks/network-events.bash
