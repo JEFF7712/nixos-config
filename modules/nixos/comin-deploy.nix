@@ -63,6 +63,12 @@ in
         always-allow-substitutes = true
       '';
       unitConfig.ConditionPathExists = "!${cfg.pauseFile}";
+      # The poller fires right after wake and evaluates in this cgroup, outside
+      # the nix-daemon limits.
+      serviceConfig = {
+        CPUWeight = 20;
+        IOWeight = 20;
+      };
     };
 
     programs.ssh.knownHosts.forgejo-internal = {
