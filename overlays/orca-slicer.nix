@@ -17,9 +17,13 @@ let
   # runtime while the dlopen'd Bambu network plugin uses the shared one.
   # Freeing across that boundary SIGABRTs on Print. Use only its lib
   # output until the nixpkgs pin contains cb3ee9815692e6f5bb663be24582b022695a490a.
-  orca-fixed = prev.orca-slicer.override {
-    gcc-unwrapped = prev.lib.getLib prev.gcc-unwrapped;
-  };
+  # The fixed package no longer takes the argument, so override only if it does.
+  orca-fixed = prev.orca-slicer.override (
+    old:
+    prev.lib.optionalAttrs (old ? gcc-unwrapped) {
+      gcc-unwrapped = prev.lib.getLib prev.gcc-unwrapped;
+    }
+  );
 in
 {
   orca-slicer = prev.symlinkJoin {

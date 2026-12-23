@@ -27,8 +27,6 @@
   boot.kernelModules = [ "kvm-intel" ];
   boot.extraModulePackages = [ ];
 
-  # systemd initrd is required for TPM2 LUKS unlock.
-  boot.initrd.systemd.enable = true;
   # No-op until `systemd-cryptenroll --tpm2-device=auto` runs post-install;
   # falls back to the passphrase prompt when the TPM refuses or is absent.
   boot.initrd.luks.devices.cryptroot.crypttabExtraOpts = [ "tpm2-device=auto" ];

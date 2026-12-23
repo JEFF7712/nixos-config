@@ -38,7 +38,7 @@
         jq
         yq
         net-tools
-        openssl_oqs
+        openssl
         tcpdump
         dig
         glab

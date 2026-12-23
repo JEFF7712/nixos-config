@@ -203,7 +203,6 @@
 
     # Keep boot output quiet so Plymouth stays visible unless something fails.
     consoleLogLevel = 3;
-    initrd.verbose = false;
     kernelParams = [
       "quiet"
       "splash"

@@ -319,6 +319,7 @@
               modules = [
                 ./hosts/${host}/configuration.nix
                 inputs.nix-agent.nixosModules.default
+                ./lib/nix-agent-package.nix
                 home-manager.nixosModules.home-manager
                 {
                   home-manager.useGlobalPkgs = true;
