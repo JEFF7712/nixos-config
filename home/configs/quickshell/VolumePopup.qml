@@ -12,6 +12,7 @@ InfoPopup {
     readonly property bool muted: audioService.muted
     readonly property string sourceLevel: audioService.sourceAvailable ? audioService.sourceVolumePercent + "%" : "-"
     readonly property bool sourceMuted: audioService.sourceMuted
+    readonly property bool airpodsActive: audioService.airpodsActive
 
     function volumePercent() {
         const parsed = parseInt(String(root.volumeLevel).replace("%", ""));
@@ -269,6 +270,72 @@ InfoPopup {
             pillBorder: root.pillBorder
             flatMode: root.flatMode
             onActivated: root.audioService.openMixer()
+        }
+    }
+
+    Rectangle {
+        width: parent.width
+        height: 1
+        color: root.dividerColor
+        visible: root.airpodsActive
+    }
+
+    Text {
+        width: parent.width
+        text: "NOISE CONTROL"
+        visible: root.airpodsActive
+        color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.42)
+        font {
+            family: root.barFont
+            pixelSize: 8
+            weight: Font.Medium
+        }
+    }
+
+    Row {
+        id: noiseRow
+        width: parent.width
+        height: 28
+        spacing: 6
+        visible: root.airpodsActive
+
+        Repeater {
+            model: [
+                {
+                    mode: "anc",
+                    icon: "󰋎",
+                    label: "anc"
+                },
+                {
+                    mode: "adaptive",
+                    icon: "󰋋",
+                    label: "auto"
+                },
+                {
+                    mode: "transparency",
+                    icon: "󰟅",
+                    label: "aware"
+                },
+                {
+                    mode: "off",
+                    icon: "󰟎",
+                    label: "off"
+                }
+            ]
+
+            delegate: AudioButton {
+                required property var modelData
+                width: (noiseRow.width - noiseRow.spacing * 3) / 4
+                icon: modelData.icon
+                label: modelData.label
+                active: root.audioService.requestedNoiseMode === modelData.mode
+                themeFg: root.themeFg
+                themeAccent: root.themeAccent
+                pillBg: root.pillBg
+                pillBorder: root.pillBorder
+                flatMode: root.flatMode
+                onActivated: root.audioService.setNoiseMode(modelData.mode)
+            }
         }
     }
 
