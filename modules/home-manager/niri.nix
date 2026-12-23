@@ -15,6 +15,7 @@
         runtimeInputs = [
           pkgs.coreutils
           pkgs.jq
+          pkgs.libnotify
           pkgs.niri
           pkgs.systemd
         ];
@@ -39,14 +40,16 @@
             for status_file in /sys/class/drm/card*-DP-*/status /sys/class/drm/card*-HDMI-*/status; do
               [ -r "$status_file" ] || continue
               [ "$(<"$status_file")" = connected ] || continue
-              connector="$(basename "$(dirname "$status_file")")"
-              connector="''${connector#card*-}"
-              printf '%s\n' "$connector" 2>/dev/null || true
+              connector="''${status_file%/status}"
+              connector="''${connector##*/}"
+              printf '%s\n' "''${connector#card*-}"
             done
           }
 
           niri_lost_external_output() {
-            local connector outputs
+            local connector connected outputs
+            connected="$(connected_external_outputs)"
+            [ -n "$connected" ] || return 1
             ensure_niri_socket || return 1
             outputs="$(niri msg -j outputs 2>/dev/null)" || return 1
             while IFS= read -r connector; do
@@ -54,8 +57,12 @@
               if ! jq -e --arg connector "$connector" 'has($connector)' >/dev/null 2>&1 <<<"$outputs"; then
                 return 0
               fi
-            done < <(connected_external_outputs)
+            done <<<"$connected"
             return 1
+          }
+
+          niri_has_live_output() {
+            niri msg -j outputs 2>/dev/null | jq -e 'any(.[]; .logical != null)' >/dev/null 2>&1
           }
 
           consecutive_failures=0
@@ -73,8 +80,16 @@
               niri msg action power-on-monitors >/dev/null 2>&1 || true
               sleep 2
               if niri_lost_external_output; then
-                systemctl --user restart niri.service
-                cooldown_until=$((now + 30))
+                # Restarting niri closes every open window, so do it unasked
+                # only when no screen is usable.
+                if niri_has_live_output; then
+                  notify-send -u critical "External display not detected" \
+                    "Replug it, or run 'systemctl --user restart niri.service' (closes all windows)." || true
+                  cooldown_until=$((now + 600))
+                else
+                  systemctl --user restart niri.service
+                  cooldown_until=$((now + 30))
+                fi
               fi
               consecutive_failures=0
             fi
