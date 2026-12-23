@@ -1,11 +1,42 @@
 # shellcheck shell=bash
 # Sourced by checks/quickshell-services.bash; shares its globals.
+check_brightness_helper() (
+  export XDG_CACHE_HOME="$1/cache"
+  local helper="$repo_root/home/scripts/monitor-brightness"
+  brightnessctl() {
+    case "${*: -1}" in
+      get) printf '30\n' ;;
+      max) printf '100\n' ;;
+      *) printf 'panel\n' ;;
+    esac
+  }
+  ddcutil() {
+    case "$*" in
+      '--brief detect')
+        [ "$scan" = mixed ] || return 1
+        printf '%s\n' 'Display 1' ' I2C bus: /dev/i2c-4' ' Monitor: ABC:Good:123' \
+          'Invalid display' ' I2C bus: /dev/i2c-9' ' Monitor: ABC:Wrong:123'
+        ;;
+      '--brief --bus 4 getvcp 10') printf 'VCP 10 C 65 100\n' ;;
+      '--brief --bus 4 setvcp 10 50') return 0 ;;
+      *) return 1 ;;
+    esac
+  }
+  export -f brightnessctl ddcutil
+  scan=mixed bash "$helper" list | jq -e 'length == 2 and .[1].label == "Good" and .[1].percent == 65' >/dev/null \
+    || fail 'invalid DDC display replaced a valid monitor'
+  bash "$helper" set ddc-1 50 || fail 'brightness write used the wrong cached bus'
+  scan=failed bash "$helper" list | jq -e 'length == 1 and .[0].id == "internal" and .[0].percent == 30' >/dev/null \
+    || fail 'failed DDC scan lost the internal panel'
+)
+
 run_brightness_service_probe() {
   local state_dir qs_pid rc=0
   printf 'quickshell-services: run_brightness_service_probe\n'
   [ -n "$quickshell_bin" ] || fail 'host quickshell is absent; expected quickshell 0.3.0 or newer on PATH'
   state_dir=$(mktemp -d "${TMPDIR:-/tmp}/quickshell-brightness-service.XXXXXX")
   fixture_state_dirs+=("$state_dir")
+  check_brightness_helper "$state_dir"
   mkdir -p "$state_dir/fixture-bin" "$state_dir/config/services/internal"
   cat >"$state_dir/fixture-bin/monitor-brightness" <<'EOF'
 #!/usr/bin/env bash
