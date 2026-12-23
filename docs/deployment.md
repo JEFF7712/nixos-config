@@ -17,7 +17,7 @@ Detail behind the short Gotchas in `CLAUDE.md`. Read this before touching `just 
 
 ## Cascade guard
 
-`home/scripts/nix-cascade-guard`: a fresh nixpkgs tip (unstable right after a staging-next merge) evals fine but its binaries may not be cached yet, so a switch rebuilds stdenv/glibc and everything downstream from source (3000+ derivations, hours). `nix eval` cannot see this; a `--dry-run` reports the build count. A normal switch here is about 150 (config delta plus unfree CUDA overlay packages, which never hit the public cache); the default threshold is 800.
+`home/scripts/nix-cascade-guard`: a fresh nixpkgs tip (unstable right after a staging-next merge) evals fine but its binaries may not be cached yet, so a switch rebuilds stdenv/glibc and everything downstream from source (3000+ derivations, hours). `nix eval` cannot see this; a `--dry-run` reports the build count. Only versioned packages count: a nixpkgs bump also rebuilds about 1800 generated derivations (units, home-manager files, fish completions, crate unpacks) that take seconds. A full bump here is about 170 packages (unfree CUDA overlay and local packages, which never hit the public cache); the default threshold is 400.
 
 - `just switch` / `njs` run it: in a terminal they offer to pin nixpkgs back to the running revision (y/n) and continue; non-interactive runs refuse with a hint. Override with `FORCE=1 just switch`.
 - Manual pin: `nix flake lock --override-input nixpkgs github:nixos/nixpkgs/<cached-rev>` (the running system's rev is in `nixos-version --json`).

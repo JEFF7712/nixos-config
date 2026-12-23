@@ -19,6 +19,28 @@
       # settings.json so compact mode stays on even if a GUI edit clears it.
       settings = {
         launcher_window.compact_mode.enabled = true;
+        # The default is all of $HOME: tool state under dotdirs churned the
+        # index to 16G and kept the indexer busy around the clock.
+        providers.files.preferences.indexingPaths = map (dir: "${config.home.homeDirectory}/${dir}") [
+          "3d-prints"
+          "Arduino"
+          "Calibre Library"
+          "Documents"
+          "Downloads"
+          "Videos"
+          "businesses"
+          "code"
+          "documents"
+          "homelab"
+          "media"
+          "nixos"
+          "nixos-assets"
+          "obsidian"
+          "projects"
+          "research"
+          "school"
+          "shared"
+        ];
       };
       systemd = {
         enable = true;
