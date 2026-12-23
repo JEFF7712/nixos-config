@@ -10,6 +10,9 @@ Scope {
     readonly property bool muted: audioModel.muted
     readonly property string activeOutputId: audioModel.activeOutputId
     readonly property string activeOutputLabel: audioModel.activeOutputLabel
+    readonly property bool airpodsActive: /airpods/i.test(activeOutputLabel)
+    property string requestedNoiseMode: ""
+    onActiveOutputIdChanged: requestedNoiseMode = ""
     readonly property ListModel outputs: audioModel.outputs
 
     readonly property bool sourceAvailable: audioModel.sourceAvailable
@@ -55,6 +58,13 @@ Scope {
 
     function selectInput(name: string): void {
         audioModel.selectInput(name);
+    }
+
+    function setNoiseMode(mode: string): void {
+        if (!airpodsActive || !["anc", "adaptive", "transparency", "off"].includes(mode))
+            return;
+        Quickshell.execDetached(["librepods-ctl", "noise:" + mode]);
+        requestedNoiseMode = mode;
     }
 
     function openMixer(): void {
