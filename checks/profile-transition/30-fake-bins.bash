@@ -8,6 +8,18 @@ for utility in awk bash basename cat chmod cp cut date dirname env find flock gr
   ln -s "$utility_path" "$bin_dir/$utility"
 done
 
+# Agent sessions put a guard first on PATH that execs the next rm it finds, so
+# keep the guard and give it one; the fixture PATH has no other rm.
+mapfile -t rm_paths < <(type -aP rm)
+if [ "${#rm_paths[@]}" -gt 1 ]; then
+  mkdir -p "$tmpdir/next-bin"
+  ln -s "${rm_paths[1]}" "$tmpdir/next-bin/rm"
+  rm "$bin_dir/rm"
+  printf '#!%s\nPATH=%q exec %q "$@"\n' "$(command -v bash)" "$tmpdir/next-bin" "${rm_paths[0]}" \
+    > "$bin_dir/rm"
+  chmod +x "$bin_dir/rm"
+fi
+
 for profile in old new; do
   profile_dir="$profiles/$profile"
   wallpaper_dir="$profile_dir/wallpapers"
