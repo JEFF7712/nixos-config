@@ -21,7 +21,7 @@
         ];
       };
       Service = {
-        ExecStart = "${pkgs.librepods}/bin/librepods";
+        ExecStart = "${pkgs.librepods}/bin/librepods --hide";
         Restart = "on-failure";
         RestartSec = 3;
       };
