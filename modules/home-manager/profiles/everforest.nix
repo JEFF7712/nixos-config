@@ -26,6 +26,7 @@ let
     aqua = "#83c092";
     blue = "#7fbbb3";
     purple = "#d699b6";
+    onError = "#272e33";
     bg5 = "#4f5b58";
   };
 
@@ -48,6 +49,8 @@ let
     aqua = "#35a77c";
     blue = "#3a94c5";
     purple = "#df69ba";
+    onError = "#fff9e8";
+    comment = "#829181";
     bg5 = "#bec5b2";
   };
 
@@ -102,11 +105,6 @@ in
 
     quickshell = r: {
       fresh = r.blue;
-      pillBg = "#00000000";
-      pillBorder = "#00000000";
-      barHeight = "30";
-      barMarginTop = "7";
-      exclusiveZoneOffset = "-3";
       popupAnimationStyle = "softPop";
     };
 
@@ -138,7 +136,7 @@ in
 
     niri = {
       animations = animations.glide;
-      gaps = 8;
+      gaps = 12;
       borderOff = true;
       focusRingOff = true;
       shadowSoftness = 24;

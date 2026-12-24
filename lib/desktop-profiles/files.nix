@@ -139,6 +139,16 @@ let
       }
     ''}
 
+    ${lib.optionalString (profile.bar == "quickshell" && profile.quickshellTheme != null) ''
+      // Blur and shadow follow the bar's own corners (InfoPopup caps cards at 16).
+      layer-rule {
+          match namespace="^quickshell-(topbar|popup)$"
+          geometry-corner-radius ${
+            toString (lib.min 16 (lib.toInt (profile.quickshellTheme.barRadius or "15")))
+          }
+      }
+    ''}
+
     ${profile.niri.extraConfig}
 
     ${lib.optionalString focus ''

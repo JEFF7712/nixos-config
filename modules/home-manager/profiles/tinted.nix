@@ -42,7 +42,7 @@ let
       accentBg = p.accent;
       accentFg = p.bg0;
       destructiveBg = p.err;
-      destructiveFg = p.fg0;
+      destructiveFg = p.bg0;
       windowBg = p.bg0;
       windowFg = p.fg1;
       headerbarBg = p.bg1;
@@ -187,19 +187,20 @@ let
 
     };
 
-  # Opaque quickshell theme: bar, popups and base are all the main (accent)
-  # color, fully solid. matugen overwrites these from the wallpaper at runtime.
+  # Opaque bar and popups. Same role mapping as iris-render.py quickshell(), so
+  # the bar does not flip from accent-filled to dark on the first tint.
   mkQuickshell = p: {
-    fg = p.bg0;
-    bg = p.accent;
-    popupBg = p.accent;
-    rawBg = p.accent;
-    accent = p.bg0;
-    second = p.bg1;
-    warm = p.bg1;
-    fresh = p.bg1;
+    fg = p.fg0;
+    bg = p.bg0;
+    popupBg = p.bg0;
+    rawBg = p.bg0;
+    inherit (p) accent;
+    second = p.fg2;
+    warm = p.fg1;
+    fresh = p.fg1;
+    red = p.err;
     barRadius = "0";
-    barHeight = "30";
+    barHeight = "28";
     barMargin = "0";
     flatMode = "true";
     showClockDate = "false";
@@ -207,11 +208,7 @@ let
     showIdleGreeting = "true";
     showBarDividers = "false";
     barFont = "Maple Mono NF";
-    barBorder = "#00000000";
-    barInnerHighlight = "#00000000";
-    pillBg = "#00000000";
-    pillBorder = "#00000000";
-    dividerColor = p.bg3;
+    dividerColor = p.bg1;
     moduleAnimationStyle = "slide";
     popupAttachToBar = "true";
     popupAnimationStyle = "attachedSlide";
@@ -278,16 +275,6 @@ in
         window-rule {
             geometry-corner-radius 0
             clip-to-geometry true
-        }
-
-        layer-rule {
-            match namespace="^quickshell-topbar$"
-            geometry-corner-radius 0
-        }
-
-        layer-rule {
-            match namespace="^quickshell-popup$"
-            geometry-corner-radius 0
         }
       '';
     };

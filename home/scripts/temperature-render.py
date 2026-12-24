@@ -119,7 +119,6 @@ def quickshell(p, profile_dir, out):
             "second": p["fg2"],
             "warm": p["fg2"],
             "fresh": p["fg2"],
-            "dividerColor": p["bg2"],
         }
     )
     w(out, json.dumps(base, indent=2) + "\n")
@@ -133,7 +132,7 @@ cursor {p["fg1"]}
 cursor_text_color {p["bg0"]}
 foreground {p["fg1"]}
 background {p["bg0"]}
-selection_foreground {p["bg0"]}
+selection_foreground {p["fg0"]}
 selection_background {p["bg3"]}
 color0  {p["bg1"]}
 color8  {p["bg3"]}
@@ -161,9 +160,9 @@ def gtk(p, out):
 @define-color accent_bg_color {rgba(p["accent"], "0.24")};
 @define-color accent_fg_color {p["bg0"]};
 @define-color destructive_bg_color {p["err"]};
-@define-color destructive_fg_color {p["fg0"]};
+@define-color destructive_fg_color {p["bg0"]};
 @define-color error_bg_color {p["err"]};
-@define-color error_fg_color {p["fg0"]};
+@define-color error_fg_color {p["bg0"]};
 @define-color window_bg_color {rgba(p["bg0"], "0.54")};
 @define-color window_fg_color {p["fg1"]};
 @define-color view_bg_color {rgba(p["bg0"], "0.44")};

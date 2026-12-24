@@ -31,6 +31,11 @@ let
     onError = "#191724";
     gradLow = "#9ccfd8";
     highlightMed = "#403d52";
+    # Bar and popups are filled with iris; status colors are tuned to read on it.
+    barFill = "#c4a7e7";
+    onFillWarm = "#5c3208";
+    onFillFresh = "#1b4252";
+    onFillRed = "#7a1f3d";
   };
 
   light = {
@@ -56,6 +61,11 @@ let
     onError = "#faf4ed";
     gradLow = "#56949f";
     highlightMed = "#dfdad9";
+    # Dawn iris darkened until base text on it clears 4.5:1.
+    barFill = "#786391";
+    onFillWarm = "#ffe0ad";
+    onFillFresh = "#c8eef2";
+    onFillRed = "#ffc4cf";
   };
 
   overrides = {
@@ -73,7 +83,7 @@ let
       };
     };
     qt6 = r: {
-      highlightedText = r.highlightMed;
+      highlightedText = r.bg0;
       alternateBase = r.bg2;
       tooltipBase = r.bg2;
       secondaryText = r.fg2;
@@ -124,17 +134,15 @@ in
 
     quickshell = r: {
       fg = r.bg0;
-      bg = alpha "dd" r.accent;
-      popupBg = alpha "ee" r.accent;
-      rawBg = r.accent;
+      bg = alpha "e6" r.barFill;
+      popupBg = alpha "f2" r.barFill;
+      rawBg = r.barFill;
       accent = r.bg0;
       second = r.bg1;
-      warm = r.yellow;
-      fresh = r.aqua;
-      barRadius = "22";
-      barFont = "FiraCode Nerd Font";
-      pillBg = "#00000000";
-      pillBorder = "#00000000";
+      warm = r.onFillWarm;
+      fresh = r.onFillFresh;
+      red = r.onFillRed;
+      barRadius = "16";
       popupAnimationStyle = "softPop";
     };
 
@@ -166,7 +174,7 @@ in
 
     niri = {
       animations = animations.soft;
-      gaps = 8;
+      gaps = 12;
       borderOff = true;
       focusRingOff = true;
       shadowSoftness = 36;

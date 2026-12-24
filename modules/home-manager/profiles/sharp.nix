@@ -17,6 +17,7 @@ let
     fg2 = "#8a8a8a";
     accent = "#e0e0e0";
     err = "#5c5c5c";
+    red = "#ff8a80";
   };
 
   light = {
@@ -29,7 +30,8 @@ let
     fg1 = "#2e2e2e";
     fg2 = "#5a5a5a";
     accent = "#1a1a1a";
-    err = "#a3a3a3";
+    err = "#8a8a8a";
+    red = "#b3261e";
   };
 
   alpha = a: c: "#${a}${builtins.substring 1 6 c}";
@@ -40,7 +42,7 @@ let
       inherit (p) title;
       inherit (p) accent;
       accentBg = p.bg3;
-      accentFg = p.bg0;
+      accentFg = p.fg0;
       destructiveBg = p.err;
       destructiveFg = p.fg0;
       # Flatten chrome to bg0 so GTK matches kitty (matugen templates do the
@@ -93,7 +95,7 @@ let
         cursorText = p.bg0;
         foreground = p.fg1;
         background = p.bg0;
-        selectionForeground = p.bg0;
+        selectionForeground = p.fg0;
         selectionBackground = p.bg3;
         color0 = p.bg1;
         color8 = p.bg3;
@@ -197,8 +199,9 @@ let
     second = p.fg1;
     warm = p.fg1;
     fresh = p.fg1;
+    inherit (p) red;
     barRadius = "0";
-    barHeight = "26";
+    barHeight = "28";
     barMargin = "0";
     barMarginTop = "0";
     flatMode = "true";
@@ -207,10 +210,6 @@ let
     showIdleGreeting = "true";
     showBarDividers = "false";
     barFont = "JetBrainsMono Nerd Font";
-    barBorder = "#00000000";
-    barInnerHighlight = "#00000000";
-    pillBg = "#00000000";
-    pillBorder = "#00000000";
     moduleAnimationStyle = "slide";
     popupAttachToBar = "true";
     popupAnimationStyle = "attachedSlide";
@@ -293,16 +292,6 @@ in
         window-rule {
             geometry-corner-radius 0
             clip-to-geometry true
-        }
-
-        layer-rule {
-            match namespace="^quickshell-topbar$"
-            geometry-corner-radius 0
-        }
-
-        layer-rule {
-            match namespace="^quickshell-popup$"
-            geometry-corner-radius 0
         }
       '';
     };

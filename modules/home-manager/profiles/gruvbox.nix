@@ -1,6 +1,6 @@
 { pkgs, config, ... }:
 
-# Gruvbox Hard. `comment` is bg4 for fish; bar uses a non-mono font.
+# Gruvbox. `comment` is bg4 for fish.
 let
   static = import ../../../lib/desktop-profiles/static-profile.nix;
   animations = import ../../../lib/desktop-profiles/niri-animations.nix;
@@ -56,7 +56,7 @@ let
     gray = "#928374";
     accent = yellow;
     accent2 = orange;
-    comment = "#a89984";
+    comment = "#928374";
     onAccent = "#282828";
     onError = "#fbf1c7";
   };
@@ -114,33 +114,16 @@ in
             geometry-corner-radius 0
             clip-to-geometry true
         }
-
-        layer-rule {
-            match namespace="^quickshell-topbar$"
-            geometry-corner-radius 0
-        }
-
-        layer-rule {
-            match namespace="^quickshell-popup$"
-            geometry-corner-radius 0
-        }
       '';
     };
 
     quickshell = p: {
-      barFont = "Hack Nerd Font";
       bg = p.bg0;
       popupBg = p.bg0;
       barRadius = "0";
-      barHeight = "30";
+      barHeight = "28";
       barMargin = "0";
       showWorkspaceNumbers = "true";
-      showActiveWindow = "false";
-      showMedia = "false";
-      barBorder = "#00000000";
-      barInnerHighlight = "#00000000";
-      pillBg = "#00000000";
-      pillBorder = "#00000000";
       flatMode = "true";
       showBarDividers = "false";
       moduleAnimationStyle = "slide";
