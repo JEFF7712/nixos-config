@@ -119,6 +119,9 @@ in
         enter_accept = true;
         filter_mode_shell_up_key_binding = "session";
         search_mode = "fuzzy";
+        auto_sync = true;
+        sync_address = "https://atuin.rupan.dev";
+        sync_frequency = "5m";
       };
     };
   };
