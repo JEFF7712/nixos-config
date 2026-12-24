@@ -13,6 +13,10 @@ TestCase {
         compare(TrayFilter.isHidden("blueman-applet"), true);
     }
 
+    function test_hidesLibrePods() {
+        compare(TrayFilter.isHidden("librepods"), true);
+    }
+
     function test_isCaseInsensitive() {
         compare(TrayFilter.isHidden("NM-Applet"), true);
         compare(TrayFilter.isHidden("BlueMan"), true);
