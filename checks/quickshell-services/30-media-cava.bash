@@ -79,16 +79,17 @@ PY
     || fail 'media fixture observed overlapping snapshot or action commands'
   ! rg -n 'TypeError|ReferenceError|Failed to load configuration|ERROR:' "$state_dir/quickshell.log" \
     || fail 'media fixture logged a binding or construction error'
-  [ ! -e "$state_dir/follow.active" ] || fail 'media follow active marker survived shell exit'
+  # Quickshell sends SIGKILL about 2ms after SIGTERM on exit, so the last follow
+  # process may die before its trap runs. Check the processes, not their cleanup.
   for follow_record in "$state_dir"/processes/follow.*.record; do
     [ -e "$follow_record" ] || continue
     follow_pid=$(record_value pid "$follow_record")
-    ! kill -0 "$follow_pid" 2>/dev/null || fail 'media follow process survived shell exit'
+    timeout 5 tail --pid="$follow_pid" -f /dev/null || fail 'media follow process survived shell exit'
   done
   [ "$(rg -c '^start ' "$state_dir/playerctl-lifecycle.log")" -eq 2 ] \
     || fail 'media fixture did not perform exactly one forced follow restart'
-  [ "$(rg -c '^term ' "$state_dir/playerctl-lifecycle.log")" -eq 2 ] \
-    || fail 'media fixture did not clean both follow process generations'
+  rg -q "^term $(sed -n 's/^forced-exit //p' "$state_dir/playerctl-lifecycle.log")$" "$state_dir/playerctl-lifecycle.log" \
+    || fail 'media fixture did not clean up the restarted follow process'
   jq -c . "$state_dir/result.json"
 }
 

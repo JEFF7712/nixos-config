@@ -459,11 +459,15 @@ ShellRoot {
 
     IpcHandler {
         target: "popup"
-        function toggle(name: string): string {
+        function toggle(name: string, output: string): string {
             const popup = root.popupsByName[name];
             if (!popup)
                 return "unknown popup; one of: " + Object.keys(root.popupsByName).join(" ");
-            root.showOnly(popup, -1, root.popupScreen || Quickshell.screens[0]);
+            const bars = barVariants.instances;
+            const bar = bars.find(b => b.modelData.name === output) || bars[0];
+            if (!bar)
+                return "no bar";
+            root.showOnly(popup, bar.popupCenterX(name), bar.modelData);
             return "ok";
         }
         function close(): void {
