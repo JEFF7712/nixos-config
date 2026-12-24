@@ -52,6 +52,11 @@ in
 
     services.usbmuxd.enable = true;
 
+    # mbrola voices are 645M; espeak's own voices still work without them.
+    services.speechd.package = pkgs.speechd.override {
+      espeak = pkgs.espeak-ng.override { mbrolaSupport = false; };
+    };
+
     systemd.tmpfiles.rules = [
       "e /home/rupan/media/images/screenshots - - - 30d"
     ];

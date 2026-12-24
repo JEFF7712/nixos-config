@@ -9,4 +9,7 @@ _:
   home.sessionVariables.NIX_AGENT_USAGE_LOG = "1";
 
   programs.home-manager.enable = true;
+
+  # Rendering `man home-configuration.nix` costs about a fifth of every host eval.
+  manual.manpages.enable = false;
 }

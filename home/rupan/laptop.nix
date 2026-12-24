@@ -129,8 +129,6 @@
     papirus-icon-theme
     colloid-icon-theme
     hyprlock
-    tela-icon-theme
-    whitesur-icon-theme
     maple-mono.NF
     prismlauncher
   ];
