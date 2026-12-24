@@ -2,7 +2,7 @@
   pkgs,
   lib,
   config,
-  chatgpt-pkgs,
+  inputs,
   ...
 }:
 
@@ -54,7 +54,7 @@ in
       ++ lib.optionals cfg.office.enable (
         with pkgs;
         [
-          libreoffice-qt-fresh
+          libreoffice-qt-stable
           bitwarden-desktop
           gimp
         ]
@@ -62,7 +62,9 @@ in
       ++ lib.optionals cfg.comms.enable (
         with pkgs;
         [
-          chatgpt-pkgs.chatgpt
+          (chatgpt.override {
+            codex = inputs.codex-cli-nix.packages.${stdenv.hostPlatform.system}.default;
+          })
           telegram-desktop
           slack
           tor-browser

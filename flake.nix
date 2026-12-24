@@ -3,9 +3,6 @@
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
-    # The chatgpt-linux branch was deleted when NixOS/nixpkgs#551713 merged;
-    # a branch ref makes every `nix flake update` fail.
-    chatgpt-nixpkgs.url = "github:Moraxyc/nixpkgs/38964bbbe2d2b277eb2d1659d2be52a082cfa487";
     flake-parts.url = "github:hercules-ci/flake-parts";
     import-tree.url = "github:vic/import-tree";
     treefmt-nix = {
@@ -103,7 +100,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     vicinae = {
-      url = "github:vicinaehq/vicinae";
+      # 0.31.1 made the launcher a draggable full-screen surface, which breaks
+      # the vicinae-top anchor patch in overlays/local-packages.nix.
+      url = "github:vicinaehq/vicinae/v0.31.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     luciole = {
@@ -133,11 +132,6 @@
 
       pkgs = import nixpkgs {
         inherit system overlays;
-        config.allowUnfree = true;
-      };
-
-      chatgpt-pkgs = import inputs.chatgpt-nixpkgs {
-        inherit system;
         config.allowUnfree = true;
       };
     in
@@ -311,7 +305,6 @@
               specialArgs = {
                 inherit
                   inputs
-                  chatgpt-pkgs
                   self
                   ;
                 diskoModule = "${inputs.disko}/module.nix";
@@ -327,7 +320,6 @@
                   home-manager.extraSpecialArgs = {
                     inherit
                       inputs
-                      chatgpt-pkgs
                       self
                       ;
                   };

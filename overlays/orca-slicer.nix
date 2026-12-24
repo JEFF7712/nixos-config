@@ -11,24 +11,11 @@ let
       gst-libav
     ]
   );
-  # Merged upstream in nixpkgs#557126, but absent from our pinned nixpkgs:
-  # gcc-unwrapped puts a static
-  # libstdc++.a on the link line, so the executable carries its own C++
-  # runtime while the dlopen'd Bambu network plugin uses the shared one.
-  # Freeing across that boundary SIGABRTs on Print. Use only its lib
-  # output until the nixpkgs pin contains cb3ee9815692e6f5bb663be24582b022695a490a.
-  # The fixed package no longer takes the argument, so override only if it does.
-  orca-fixed = prev.orca-slicer.override (
-    old:
-    prev.lib.optionalAttrs (old ? gcc-unwrapped) {
-      gcc-unwrapped = prev.lib.getLib prev.gcc-unwrapped;
-    }
-  );
 in
 {
   orca-slicer = prev.symlinkJoin {
-    name = "${orca-fixed.pname}-${orca-fixed.version}-gsettings-wrapped";
-    paths = [ orca-fixed ];
+    name = "${prev.orca-slicer.pname}-${prev.orca-slicer.version}-gsettings-wrapped";
+    paths = [ prev.orca-slicer ];
     nativeBuildInputs = [ prev.makeWrapper ];
     postBuild = ''
       # Force XWayland: native Wayland liveview needs a GStreamer GTK sink,

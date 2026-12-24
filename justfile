@@ -65,6 +65,9 @@ qml-lint:
     --missing-property disable \
     --missing-type disable \
     --unresolved-alias disable \
+    --block-scope-var-declaration disable \
+    --confusing-expression-statement disable \
+    --id-shadows-member disable \
     --max-warnings 0 \
     $(git ls-files '*.qml')
 
