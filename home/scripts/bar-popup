@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Toggle a quickshell bar popup on the focused output.
+set -euo pipefail
+
+name="${1:?usage: bar-popup NAME}"
+SHELL_QML="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")/configs/quickshell/shell.qml"
+
+# Folio replaces this bar, and toggle-bar can stop it.
+systemctl --user is-active --quiet quickshell-bar.service || exit 0
+
+output="$(niri msg --json focused-output | jq -r '.name // ""')" || output=""
+exec quickshell ipc --any-display -p "$SHELL_QML" call popup toggle "$name" "$output"

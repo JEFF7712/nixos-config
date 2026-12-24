@@ -173,6 +173,22 @@ PanelWindow {
         return topbarWindow.barMargin + p.x;
     }
 
+    function popupCenterX(name) {
+        const pill = {
+            volume: volumePill,
+            brightness: brightnessPill,
+            wifi: networkPill,
+            bluetooth: bluetoothPill,
+            battery: batteryPill,
+            calendar: clockArea,
+            notifications: notifPill,
+            system: systemPill,
+            media: mediaPill,
+            home: hassPill
+        }[name];
+        return pillCenterX(pill);
+    }
+
     function trayIconSource(icon) {
         if (!icon)
             return "";

@@ -186,6 +186,16 @@ binds {
     Mod+Shift+E hotkey-overlay-title="Open Thunar" { spawn "thunar"; }
     Mod+Alt+C { spawn "code"; }
     Mod+B { spawn "toggle-bar"; }
+    Mod+Ctrl+A repeat=false hotkey-overlay-title="Bar: Audio" { spawn "bar-popup" "volume"; }
+    Mod+Ctrl+W repeat=false hotkey-overlay-title="Bar: Wi-Fi" { spawn "bar-popup" "wifi"; }
+    Mod+Ctrl+B repeat=false hotkey-overlay-title="Bar: Bluetooth" { spawn "bar-popup" "bluetooth"; }
+    Mod+Ctrl+N repeat=false hotkey-overlay-title="Bar: Notifications" { spawn "bar-popup" "notifications"; }
+    Mod+Ctrl+D repeat=false hotkey-overlay-title="Bar: Calendar" { spawn "bar-popup" "calendar"; }
+    Mod+Ctrl+M repeat=false hotkey-overlay-title="Bar: Media" { spawn "bar-popup" "media"; }
+    Mod+Ctrl+S repeat=false hotkey-overlay-title="Bar: System" { spawn "bar-popup" "system"; }
+    Mod+Ctrl+P repeat=false hotkey-overlay-title="Bar: Battery and Power" { spawn "bar-popup" "battery"; }
+    Mod+Ctrl+L repeat=false hotkey-overlay-title="Bar: Brightness" { spawn "bar-popup" "brightness"; }
+    Mod+Ctrl+H repeat=false hotkey-overlay-title="Bar: Home" { spawn "bar-popup" "home"; }
     Mod+G hotkey-overlay-title="Toggle Focus/Performance Mode" { spawn "toggle-focus"; }
     Mod+Alt+V { spawn "folio-menu" "clipboard"; }
     Mod+R { spawn "random-wallpaper"; }
