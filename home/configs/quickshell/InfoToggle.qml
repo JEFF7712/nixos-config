@@ -22,7 +22,7 @@ Item {
         color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.65)
         font {
             family: root.barFont
-            pixelSize: 10
+            pixelSize: 11
         }
     }
 
@@ -33,9 +33,9 @@ Item {
         width: 32
         height: 16
         radius: root.flatMode ? 0 : 8
-        color: root.checked ? Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.85) : root.dividerColor
+        color: root.checked ? Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.85) : Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.2)
         border.width: root.flatMode ? 0 : 1
-        border.color: root.checked ? Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.4) : root.dividerColor
+        border.color: root.checked ? Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.4) : "transparent"
         Behavior on color {
             ColorAnimation {
                 duration: 220

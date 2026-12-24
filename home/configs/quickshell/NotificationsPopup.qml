@@ -154,7 +154,7 @@ InfoPopup {
                     color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.75)
                     font {
                         family: root.barFont
-                        pixelSize: 9
+                        pixelSize: 10
                         letterSpacing: 1.2
                         weight: Font.Medium
                     }
@@ -179,7 +179,7 @@ InfoPopup {
                         color: root.themeAccent
                         font {
                             family: root.barFont
-                            pixelSize: 8
+                            pixelSize: 9
                             weight: Font.Medium
                         }
                     }
@@ -242,7 +242,7 @@ InfoPopup {
                             color: root.themeFg
                             font {
                                 family: root.barFont
-                                pixelSize: 10
+                                pixelSize: 11
                                 weight: Font.Medium
                             }
                             wrapMode: Text.WordWrap
@@ -257,7 +257,7 @@ InfoPopup {
                             color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.56)
                             font {
                                 family: root.barFont
-                                pixelSize: 9
+                                pixelSize: 10
                             }
                             wrapMode: Text.WordWrap
                             maximumLineCount: 3
@@ -317,7 +317,7 @@ InfoPopup {
         color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.36)
         font {
             family: root.barFont
-            pixelSize: 9
+            pixelSize: 10
             italic: true
         }
         horizontalAlignment: Text.AlignHCenter
@@ -342,7 +342,7 @@ InfoPopup {
             color: buttonMouse.containsMouse ? buttonRoot.themeAccent : Qt.rgba(buttonRoot.themeFg.r, buttonRoot.themeFg.g, buttonRoot.themeFg.b, 0.55)
             font {
                 family: root.barFont
-                pixelSize: 9
+                pixelSize: 10
                 weight: Font.Medium
             }
             Behavior on color {

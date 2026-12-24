@@ -106,7 +106,7 @@ InfoPopup {
                 visible: text !== ""
                 font {
                     family: root.barFont
-                    pixelSize: 9
+                    pixelSize: 10
                 }
                 elide: Text.ElideRight
             }
@@ -167,7 +167,7 @@ InfoPopup {
                 Rectangle {
                     anchors.fill: parent
                     radius: root.flatMode ? 0 : 6
-                    color: root.flatMode ? "transparent" : parent.selected ? Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.18) : profileMouse.pressed ? Qt.rgba(1, 1, 1, 0.08) : profileMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : root.pillBg
+                    color: parent.selected ? Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.18) : profileMouse.pressed ? root.pressFill : profileMouse.containsMouse ? root.hoverFill : root.pillBg
                     border.width: root.flatMode ? 0 : 1
                     border.color: parent.selected ? Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.38) : root.pillBorder
                     Behavior on color {
@@ -202,7 +202,7 @@ InfoPopup {
                         color: parent.parent.selected || (root.flatMode && profileMouse.containsMouse) ? root.themeAccent : Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.74)
                         font {
                             family: root.barFont
-                            pixelSize: 9
+                            pixelSize: 10
                             weight: parent.parent.selected ? Font.Medium : Font.Normal
                         }
                     }
@@ -264,7 +264,7 @@ InfoPopup {
         color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.5)
         font {
             family: root.barFont
-            pixelSize: 9
+            pixelSize: 10
         }
         elide: Text.ElideRight
     }
@@ -290,7 +290,7 @@ InfoPopup {
             color: Qt.rgba(rowRoot.themeFg.r, rowRoot.themeFg.g, rowRoot.themeFg.b, 0.55)
             font {
                 family: root.barFont
-                pixelSize: 10
+                pixelSize: 11
             }
         }
 
@@ -302,7 +302,7 @@ InfoPopup {
             anchors.rightMargin: 12
             height: 4
             radius: rowRoot.flatMode ? 0 : 2
-            color: rowRoot.flatMode ? Qt.rgba(rowRoot.themeFg.r, rowRoot.themeFg.g, rowRoot.themeFg.b, 0.15) : rowRoot.pillBg
+            color: root.trackColor
 
             Rectangle {
                 anchors.left: parent.left
@@ -328,7 +328,7 @@ InfoPopup {
             color: rowRoot.themeFg
             font {
                 family: root.barFont
-                pixelSize: 10
+                pixelSize: 11
                 weight: Font.Medium
             }
         }

@@ -19,7 +19,7 @@ Item {
         color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.55)
         font {
             family: root.barFont
-            pixelSize: 10
+            pixelSize: 11
         }
     }
 

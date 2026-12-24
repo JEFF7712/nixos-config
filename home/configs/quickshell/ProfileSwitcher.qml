@@ -10,6 +10,14 @@ PanelWindow {
     property var profiles: []
     property string activeProfile: ""
     property int focusedIndex: -1
+    property color themeFg: "#ffffff"
+    property color themeBg: "#cc141414"
+    property color themeAccent: "#ffffff"
+    property color themeRawBg: "#141414"
+    property bool flatMode: false
+    property int barRadius: 12
+    property string barFont: "JetBrainsMono Nerd Font"
+    readonly property int tileRadius: flatMode ? 0 : 10
 
     signal closeRequested
     signal focusRequested(index: int)
@@ -67,10 +75,10 @@ PanelWindow {
         anchors.centerIn: parent
         width: Math.min(parent.width * 0.78, grid.implicitWidth + 36)
         height: grid.implicitHeight + 36
-        radius: 18
-        color: Qt.rgba(0.08, 0.08, 0.08, 0.32)
+        radius: root.flatMode ? 0 : 18
+        color: root.themeBg
         border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.14)
+        border.color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.14)
         opacity: root.shown ? 1.0 : 0.0
         scale: root.shown ? 1.0 : 0.96
         Behavior on opacity {
@@ -113,10 +121,10 @@ PanelWindow {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: 10
+                        radius: root.tileRadius
                         color: "transparent"
-                        border.width: 1
-                        border.color: tile.highlight ? Qt.rgba(1, 1, 1, 0.85) : (tile.isActive ? Qt.rgba(1, 1, 1, 0.45) : Qt.rgba(1, 1, 1, 0.10))
+                        border.width: tile.highlight ? 2 : 1
+                        border.color: tile.highlight ? root.themeAccent : Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, tile.isActive ? 0.5 : 0.12)
                         Behavior on border.color {
                             ColorAnimation {
                                 duration: 120
@@ -153,27 +161,28 @@ PanelWindow {
                         visible: false
                         Rectangle {
                             anchors.fill: parent
-                            radius: 7
+                            radius: root.flatMode ? 0 : 7
                             color: "white"
                         }
                     }
 
-                    Text {
+                    Rectangle {
                         anchors.bottom: parent.bottom
                         anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.bottomMargin: 8
-                        text: modelData
-                        color: "white"
-                        opacity: tile.highlight ? 1.0 : 0.78
-                        font.family: "JetBrainsMono Nerd Font"
-                        font.pixelSize: 11
-                        font.weight: tile.isActive ? Font.Medium : Font.Normal
-                        style: Text.Outline
-                        styleColor: Qt.rgba(0, 0, 0, 0.55)
-                        Behavior on opacity {
-                            NumberAnimation {
-                                duration: 120
-                            }
+                        anchors.bottomMargin: 10
+                        width: tileLabel.implicitWidth + 16
+                        height: 20
+                        radius: root.flatMode ? 0 : 6
+                        color: tile.isActive ? root.themeAccent : root.themeRawBg
+
+                        Text {
+                            id: tileLabel
+                            anchors.centerIn: parent
+                            text: modelData
+                            color: tile.isActive ? root.themeRawBg : root.themeFg
+                            font.family: root.barFont
+                            font.pixelSize: 11
+                            font.weight: Font.Medium
                         }
                     }
 

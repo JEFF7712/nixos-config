@@ -14,6 +14,8 @@ InfoPopup {
     property int selectedDay: today.getDate()
 
     readonly property int cellSize: 32
+    // Week-number column plus seven day columns with 1px gaps fill the card (14px insets).
+    readonly property int cellWidth: Math.floor((implicitWidth - 28 - 22 - 7) / 7)
     readonly property var monthNames: ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"]
     readonly property var dayLabels: ["S", "M", "T", "W", "T", "F", "S"]
 
@@ -145,12 +147,10 @@ InfoPopup {
             return root.themeAccent;
         if (isSelected)
             return Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.28);
-        if (root.flatMode)
-            return "transparent";
         if (pressed)
-            return Qt.rgba(1, 1, 1, 0.12);
+            return root.pressFill;
         if (hovered)
-            return Qt.rgba(1, 1, 1, 0.07);
+            return root.hoverFill;
         return "transparent";
     }
 
@@ -197,7 +197,7 @@ InfoPopup {
                 color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.48)
                 font {
                     family: root.barFont
-                    pixelSize: 9
+                    pixelSize: 10
                     weight: Font.Medium
                 }
             }
@@ -263,7 +263,7 @@ InfoPopup {
                 color: Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.38)
                 font {
                     family: root.barFont
-                    pixelSize: 8
+                    pixelSize: 9
                     weight: Font.Bold
                 }
             }
@@ -272,7 +272,7 @@ InfoPopup {
         Repeater {
             model: root.dayLabels
             delegate: Item {
-                width: root.cellSize
+                width: root.cellWidth
                 height: 20
                 Text {
                     anchors.centerIn: parent
@@ -280,7 +280,7 @@ InfoPopup {
                     color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.45)
                     font {
                         family: root.barFont
-                        pixelSize: 9
+                        pixelSize: 10
                         weight: Font.Medium
                     }
                 }
@@ -290,7 +290,7 @@ InfoPopup {
         Repeater {
             model: root.gridDays()
             delegate: Item {
-                width: modelData.kind === "week" ? 22 : root.cellSize
+                width: modelData.kind === "week" ? 22 : root.cellWidth
                 height: 30
 
                 readonly property bool isToday: modelData.kind === "day" && root.isSameDay(modelData.year, modelData.month, modelData.day, root.today)
@@ -303,7 +303,7 @@ InfoPopup {
                     color: Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.42)
                     font {
                         family: root.barFont
-                        pixelSize: 8
+                        pixelSize: 9
                         weight: Font.Medium
                     }
                 }
@@ -349,7 +349,7 @@ InfoPopup {
                     color: root.dayTextColor(modelData, parent.isToday, dayMouse.containsMouse)
                     font {
                         family: root.barFont
-                        pixelSize: 10
+                        pixelSize: 11
                         weight: parent.isToday || parent.isSelected ? Font.Bold : Font.Medium
                     }
                     Behavior on color {
@@ -391,7 +391,7 @@ InfoPopup {
             color: root.themeFg
             font {
                 family: root.barFont
-                pixelSize: 10
+                pixelSize: 11
                 weight: Font.Medium
             }
         }
@@ -413,7 +413,7 @@ InfoPopup {
                 color: root.themeAccent
                 font {
                     family: root.barFont
-                    pixelSize: 8
+                    pixelSize: 9
                     weight: Font.Bold
                 }
             }
@@ -436,15 +436,13 @@ InfoPopup {
         height: 28
 
         function backgroundColor() {
-            if (buttonRoot.flatMode)
-                return "transparent";
             if (buttonRoot.active) {
                 return Qt.rgba(buttonRoot.themeAccent.r, buttonRoot.themeAccent.g, buttonRoot.themeAccent.b, 0.18);
             }
             if (buttonMouse.pressed)
-                return Qt.rgba(1, 1, 1, 0.12);
+                return root.pressFill;
             if (buttonMouse.containsMouse)
-                return Qt.rgba(1, 1, 1, 0.07);
+                return root.hoverFill;
             return buttonRoot.pillBg;
         }
 

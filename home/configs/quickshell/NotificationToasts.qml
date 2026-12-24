@@ -310,7 +310,7 @@ Scope {
                                 color: Qt.rgba(root.themeSecond.r, root.themeSecond.g, root.themeSecond.b, 0.6)
                                 font {
                                     family: root.barFont
-                                    pixelSize: 8
+                                    pixelSize: 9
                                     letterSpacing: 0.8
                                     weight: Font.Medium
                                 }
@@ -325,7 +325,7 @@ Scope {
                             color: Qt.rgba(root.themeSecond.r, root.themeSecond.g, root.themeSecond.b, 0.72)
                             font {
                                 family: root.barFont
-                                pixelSize: 10
+                                pixelSize: 11
                             }
                             wrapMode: Text.WordWrap
                             maximumLineCount: 4
@@ -366,7 +366,7 @@ Scope {
                                         color: actMouse.containsMouse ? (root.flatMode ? root.themeAccent : root.themeFg) : Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.75)
                                         font {
                                             family: root.barFont
-                                            pixelSize: 10
+                                            pixelSize: 11
                                             weight: Font.Medium
                                         }
                                     }

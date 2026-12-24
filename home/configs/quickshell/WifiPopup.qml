@@ -122,7 +122,7 @@ InfoPopup {
         color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.42)
         font {
             family: root.barFont
-            pixelSize: 9
+            pixelSize: 10
         }
         elide: Text.ElideRight
         visible: root.statusMeta() !== ""
@@ -135,7 +135,7 @@ InfoPopup {
         color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.42)
         font {
             family: root.barFont
-            pixelSize: 8
+            pixelSize: 9
             weight: Font.Medium
         }
     }
@@ -172,7 +172,7 @@ InfoPopup {
                 color: root.themeFg
                 font {
                     family: root.barFont
-                    pixelSize: 10
+                    pixelSize: 11
                     weight: Font.Medium
                 }
                 elide: Text.ElideRight
@@ -185,7 +185,7 @@ InfoPopup {
                 color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.44)
                 font {
                     family: root.barFont
-                    pixelSize: 8
+                    pixelSize: 9
                 }
                 elide: Text.ElideRight
             }
@@ -200,7 +200,7 @@ InfoPopup {
             color: root.themeAccent
             font {
                 family: root.barFont
-                pixelSize: 9
+                pixelSize: 10
                 weight: Font.Medium
             }
         }
@@ -220,7 +220,7 @@ InfoPopup {
         color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.42)
         font {
             family: root.barFont
-            pixelSize: 8
+            pixelSize: 9
             weight: Font.Medium
         }
     }
@@ -236,7 +236,7 @@ InfoPopup {
             Rectangle {
                 anchors.fill: parent
                 radius: root.flatMode ? 0 : 6
-                color: root.flatMode ? "transparent" : wiredMouse.pressed ? Qt.rgba(1, 1, 1, 0.08) : wiredMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : "transparent"
+                color: wiredMouse.pressed ? root.pressFill : wiredMouse.containsMouse ? root.hoverFill : "transparent"
                 Behavior on color {
                     ColorAnimation {
                         duration: 140
@@ -272,7 +272,7 @@ InfoPopup {
                     color: model.active || (root.flatMode && wiredMouse.containsMouse) ? root.themeFg : Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.88)
                     font {
                         family: root.barFont
-                        pixelSize: 10
+                        pixelSize: 11
                         weight: model.active ? Font.Medium : Font.Normal
                     }
                     elide: Text.ElideRight
@@ -284,7 +284,7 @@ InfoPopup {
                     color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.42)
                     font {
                         family: root.barFont
-                        pixelSize: 8
+                        pixelSize: 9
                     }
                     elide: Text.ElideRight
                 }
@@ -305,7 +305,7 @@ InfoPopup {
                 color: model.active ? root.themeAccent : Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.46)
                 font {
                     family: root.barFont
-                    pixelSize: 9
+                    pixelSize: 10
                     weight: Font.Medium
                 }
             }
@@ -341,7 +341,7 @@ InfoPopup {
         color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.42)
         font {
             family: root.barFont
-            pixelSize: 8
+            pixelSize: 9
             weight: Font.Medium
         }
     }
@@ -359,7 +359,7 @@ InfoPopup {
             Rectangle {
                 anchors.fill: parent
                 radius: root.flatMode ? 0 : 6
-                color: root.flatMode ? "transparent" : rowMouse.pressed ? Qt.rgba(1, 1, 1, 0.08) : rowMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : "transparent"
+                color: rowMouse.pressed ? root.pressFill : rowMouse.containsMouse ? root.hoverFill : "transparent"
                 Behavior on color {
                     ColorAnimation {
                         duration: 140
@@ -395,7 +395,7 @@ InfoPopup {
                     color: networkRow.activeNetwork || (root.flatMode && rowMouse.containsMouse) ? root.themeFg : Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.88)
                     font {
                         family: root.barFont
-                        pixelSize: 10
+                        pixelSize: 11
                         weight: networkRow.activeNetwork ? Font.Medium : Font.Normal
                     }
                     elide: Text.ElideRight
@@ -407,7 +407,7 @@ InfoPopup {
                     color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.42)
                     font {
                         family: root.barFont
-                        pixelSize: 8
+                        pixelSize: 9
                     }
                     elide: Text.ElideRight
                 }
@@ -422,7 +422,7 @@ InfoPopup {
                 color: networkRow.activeNetwork ? root.themeAccent : Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.46)
                 font {
                     family: root.barFont
-                    pixelSize: 9
+                    pixelSize: 10
                     weight: Font.Medium
                 }
             }
@@ -453,7 +453,7 @@ InfoPopup {
         color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.36)
         font {
             family: root.barFont
-            pixelSize: 9
+            pixelSize: 10
             italic: true
         }
         horizontalAlignment: Text.AlignHCenter

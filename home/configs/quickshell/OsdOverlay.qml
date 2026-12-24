@@ -26,7 +26,7 @@ PanelWindow {
     property real lastIpcMs: 0
 
     readonly property bool hasMeter: root.percent >= 0
-    readonly property int cardRadius: root.flatMode ? 0 : Math.max(12, Math.min(20, root.barRadius))
+    readonly property int cardRadius: root.flatMode ? 0 : Math.min(16, root.barRadius)
     readonly property int animMs: Math.max(60, root.osdMs)
     readonly property int exitMs: Math.max(180, root.animMs * 2)
     readonly property int slidePx: 8
@@ -180,7 +180,7 @@ PanelWindow {
                             color: root.themeFg
                             font {
                                 family: root.barFont
-                                pixelSize: 10
+                                pixelSize: 11
                                 weight: Font.Medium
                             }
                             elide: Text.ElideRight
@@ -194,7 +194,7 @@ PanelWindow {
                             color: root.muted ? root.themeWarm : Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.72)
                             font {
                                 family: root.barFont
-                                pixelSize: 10
+                                pixelSize: 11
                                 weight: Font.Medium
                             }
                         }
@@ -205,7 +205,7 @@ PanelWindow {
                         width: parent.width
                         height: 4
                         radius: root.flatMode ? 0 : 2
-                        color: root.flatMode ? Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.16) : root.pillBg
+                        color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.18)
 
                         Rectangle {
                             anchors.left: parent.left

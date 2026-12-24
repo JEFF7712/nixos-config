@@ -34,12 +34,10 @@ InfoPopup {
     }
 
     function rowBackgroundColor(pressed, hovered) {
-        if (root.flatMode)
-            return "transparent";
         if (pressed)
-            return Qt.rgba(1, 1, 1, 0.08);
+            return root.pressFill;
         if (hovered)
-            return Qt.rgba(1, 1, 1, 0.05);
+            return root.hoverFill;
         return "transparent";
     }
 
@@ -91,7 +89,7 @@ InfoPopup {
         color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.42)
         font {
             family: root.barFont
-            pixelSize: 9
+            pixelSize: 10
         }
         elide: Text.ElideRight
     }
@@ -150,7 +148,7 @@ InfoPopup {
                     color: model.connected || (root.flatMode && rowMouse.containsMouse) ? root.themeFg : Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.88)
                     font {
                         family: root.barFont
-                        pixelSize: 10
+                        pixelSize: 11
                         weight: model.connected ? Font.Medium : Font.Normal
                     }
                     elide: Text.ElideRight
@@ -162,7 +160,7 @@ InfoPopup {
                     color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.42)
                     font {
                         family: root.barFont
-                        pixelSize: 8
+                        pixelSize: 9
                     }
                     elide: Text.ElideRight
                 }
@@ -177,7 +175,7 @@ InfoPopup {
                 color: model.connected ? root.themeAccent : Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.46)
                 font {
                     family: root.barFont
-                    pixelSize: 9
+                    pixelSize: 10
                     weight: Font.Medium
                 }
             }
@@ -203,7 +201,7 @@ InfoPopup {
         color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.36)
         font {
             family: root.barFont
-            pixelSize: 9
+            pixelSize: 10
             italic: true
         }
         horizontalAlignment: Text.AlignHCenter
