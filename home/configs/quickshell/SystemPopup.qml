@@ -9,6 +9,11 @@ InfoPopup {
     required property Services.SystemService systemService
     required property Services.NiriService niriService
     property color themeWarm: "#e6dcc6"
+    property color themeUrgent: "#f2a19a"
+    // Label of the action waiting for its confirming second click.
+    property string armedAction: ""
+
+    onShownChanged: root.armedAction = ""
 
     readonly property string hostName: systemService.hostName !== "" ? systemService.hostName : "-"
     readonly property string kernel: systemService.kernel !== "" ? systemService.kernel : "-"
@@ -60,7 +65,7 @@ InfoPopup {
                 color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.44)
                 font {
                     family: root.barFont
-                    pixelSize: 9
+                    pixelSize: 10
                 }
                 elide: Text.ElideRight
             }
@@ -142,6 +147,7 @@ InfoPopup {
     SystemAction {
         icon: "󰍃"
         label: "logout"
+        confirm: true
         themeFg: root.themeFg
         themeAccent: root.themeAccent
         onActivated: {
@@ -153,6 +159,7 @@ InfoPopup {
     SystemAction {
         icon: "󰜉"
         label: "restart"
+        confirm: true
         warm: true
         themeFg: root.themeFg
         themeAccent: root.themeWarm
@@ -165,9 +172,10 @@ InfoPopup {
     SystemAction {
         icon: "󰐥"
         label: "shutdown"
+        confirm: true
         warm: true
         themeFg: root.themeFg
-        themeAccent: root.themeWarm
+        themeAccent: root.themeUrgent
         onActivated: {
             root.systemService.powerOff();
             root.close();
@@ -195,7 +203,7 @@ InfoPopup {
             color: Qt.rgba(rowRoot.themeFg.r, rowRoot.themeFg.g, rowRoot.themeFg.b, 0.55)
             font {
                 family: root.barFont
-                pixelSize: 10
+                pixelSize: 11
             }
         }
 
@@ -207,7 +215,7 @@ InfoPopup {
             anchors.rightMargin: 12
             height: 4
             radius: rowRoot.flatMode ? 0 : 2
-            color: rowRoot.flatMode ? Qt.rgba(rowRoot.themeFg.r, rowRoot.themeFg.g, rowRoot.themeFg.b, 0.15) : rowRoot.pillBg
+            color: root.trackColor
 
             Rectangle {
                 anchors.left: parent.left
@@ -233,7 +241,7 @@ InfoPopup {
             color: rowRoot.themeFg
             font {
                 family: root.barFont
-                pixelSize: 10
+                pixelSize: 11
                 weight: Font.Medium
             }
         }
@@ -244,6 +252,8 @@ InfoPopup {
         property string icon: ""
         property string label: ""
         property bool warm: false
+        property bool confirm: false
+        readonly property bool armed: confirm && root.armedAction === label
         property color themeFg: "#ffffff"
         property color themeAccent: "#ffffff"
         signal activated
@@ -254,7 +264,7 @@ InfoPopup {
         Rectangle {
             anchors.fill: parent
             radius: root.flatMode ? 0 : 6
-            color: root.flatMode ? "transparent" : actionMouse.pressed ? Qt.rgba(1, 1, 1, 0.08) : actionMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : "transparent"
+            color: actionRoot.armed || actionMouse.pressed ? root.pressFill : actionMouse.containsMouse ? root.hoverFill : "transparent"
             Behavior on color {
                 ColorAnimation {
                     duration: 140
@@ -268,6 +278,8 @@ InfoPopup {
             anchors.left: parent.left
             anchors.leftMargin: 6
             anchors.verticalCenter: parent.verticalCenter
+            width: 16
+            horizontalAlignment: Text.AlignHCenter
             text: actionRoot.icon
             color: actionRoot.warm || (root.flatMode && actionMouse.containsMouse) ? actionRoot.themeAccent : Qt.rgba(actionRoot.themeFg.r, actionRoot.themeFg.g, actionRoot.themeFg.b, 0.68)
             font {
@@ -280,7 +292,7 @@ InfoPopup {
             anchors.left: iconText.right
             anchors.leftMargin: 10
             anchors.verticalCenter: parent.verticalCenter
-            text: actionRoot.label
+            text: actionRoot.armed ? actionRoot.label + ", click again" : actionRoot.label
             color: actionRoot.warm || (root.flatMode && actionMouse.containsMouse) ? actionRoot.themeAccent : Qt.rgba(actionRoot.themeFg.r, actionRoot.themeFg.g, actionRoot.themeFg.b, 0.86)
             font {
                 family: root.barFont
@@ -294,7 +306,15 @@ InfoPopup {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: actionRoot.activated()
+            onExited: if (actionRoot.armed)
+                root.armedAction = ""
+            onClicked: {
+                if (actionRoot.confirm && !actionRoot.armed) {
+                    root.armedAction = actionRoot.label;
+                    return;
+                }
+                actionRoot.activated();
+            }
         }
     }
 }

@@ -234,8 +234,10 @@ let
       runtime ? { },
     }:
     let
-      d = resolve palette;
-      l = if paletteLight == null then null else resolve paletteLight;
+      d = resolve palette // {
+        isLight = false;
+      };
+      l = if paletteLight == null then null else resolve paletteLight // { isLight = true; };
 
       monoFont = (fonts.mono or { }).family or "JetBrainsMono Nerd Font";
 
@@ -243,21 +245,23 @@ let
         r:
         {
           fg = r.fg1;
-          bg = alpha "66" r.bg0;
-          popupBg = alpha "cc" r.bg0;
+          # Light surfaces wash out over dark wallpapers; keep them near solid.
+          bg = alpha (if r.isLight then "e6" else "99") r.bg0;
+          popupBg = alpha (if r.isLight then "f2" else "e0") r.bg0;
           rawBg = r.bg0;
           inherit (r) accent;
           second = r.fg2;
           warm = r.orange;
           fresh = r.green;
+          inherit (r) red;
           barRadius = "10";
           barHeight = "32";
+          # Matches the window edge at gaps 12 with the shared -4 struts.
+          barMargin = "8";
           showClockDate = "false";
           showWorkspaceNumbers = "false";
           showIdleGreeting = "true";
           barFont = monoFont;
-          barBorder = "#00000000";
-          pillBorder = alpha "1d" r.bg1;
         }
         // applyOv quickshell r;
     in

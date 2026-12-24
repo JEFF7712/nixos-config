@@ -92,7 +92,18 @@
     bash
   ];
   system.activationScripts.binbash = lib.stringAfter [ "usrbinenv" ] ''
-    ln -sf ${pkgs.bash}/bin/bash /bin/bash
+    mkdir -p -m 0755 /usr/bin
+    ln -sfn ${pkgs.bash}/bin/bash /usr/bin/bash
+    # binsh turns /bin into a symlink to usr/bin and aborts activation if the old
+    # directory still holds our link, so clear it there and from a failed attempt.
+    for dir in /bin /.bin.tmp; do
+      if [ -d "$dir" ] && [ ! -L "$dir" ]; then
+        rm -f "$dir/bash"
+      fi
+    done
+    if [ -d /.bin.tmp ] && [ ! -L /.bin.tmp ]; then
+      rmdir /.bin.tmp
+    fi
   '';
   users.users.rupan.shell = pkgs.fish;
   programs.fish.enable = true;

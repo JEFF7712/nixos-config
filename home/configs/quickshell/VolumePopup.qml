@@ -111,7 +111,7 @@ InfoPopup {
                 color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.44)
                 font {
                     family: root.barFont
-                    pixelSize: 9
+                    pixelSize: 10
                 }
                 elide: Text.ElideRight
             }
@@ -136,7 +136,7 @@ InfoPopup {
                 color: root.themeFresh
                 font {
                     family: root.barFont
-                    pixelSize: 8
+                    pixelSize: 9
                     weight: Font.Medium
                 }
             }
@@ -155,7 +155,7 @@ InfoPopup {
             color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.55)
             font {
                 family: root.barFont
-                pixelSize: 10
+                pixelSize: 11
             }
         }
 
@@ -168,7 +168,7 @@ InfoPopup {
             anchors.rightMargin: 12
             height: 6
             radius: root.flatMode ? 0 : 3
-            color: root.flatMode ? Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.15) : root.pillBg
+            color: root.trackColor
 
             Rectangle {
                 anchors.left: parent.left
@@ -236,7 +236,7 @@ InfoPopup {
             color: root.themeFg
             font {
                 family: root.barFont
-                pixelSize: 10
+                pixelSize: 11
                 weight: Font.Medium
             }
         }
@@ -287,7 +287,7 @@ InfoPopup {
         color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.42)
         font {
             family: root.barFont
-            pixelSize: 8
+            pixelSize: 9
             weight: Font.Medium
         }
     }
@@ -353,7 +353,7 @@ InfoPopup {
         color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.42)
         font {
             family: root.barFont
-            pixelSize: 8
+            pixelSize: 9
             weight: Font.Medium
         }
     }
@@ -397,7 +397,7 @@ InfoPopup {
                     color: root.themeFg
                     font {
                         family: root.barFont
-                        pixelSize: 10
+                        pixelSize: 11
                         weight: Font.Medium
                     }
                     elide: Text.ElideRight
@@ -419,7 +419,7 @@ InfoPopup {
                 color: root.audioService.micCaptureActive && !root.sourceMuted ? root.themeWarm : Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.44)
                 font {
                     family: root.barFont
-                    pixelSize: 8
+                    pixelSize: 9
                 }
                 elide: Text.ElideRight
             }
@@ -456,7 +456,7 @@ InfoPopup {
             color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.55)
             font {
                 family: root.barFont
-                pixelSize: 10
+                pixelSize: 11
             }
         }
 
@@ -469,7 +469,7 @@ InfoPopup {
             anchors.rightMargin: 12
             height: 6
             radius: root.flatMode ? 0 : 3
-            color: root.flatMode ? Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.15) : root.pillBg
+            color: root.trackColor
 
             Rectangle {
                 anchors.left: parent.left
@@ -525,7 +525,7 @@ InfoPopup {
             color: root.themeFg
             font {
                 family: root.barFont
-                pixelSize: 10
+                pixelSize: 11
                 weight: Font.Medium
             }
         }
@@ -538,7 +538,7 @@ InfoPopup {
         color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.42)
         font {
             family: root.barFont
-            pixelSize: 8
+            pixelSize: 9
             weight: Font.Medium
         }
     }
@@ -567,7 +567,7 @@ InfoPopup {
         Rectangle {
             anchors.fill: parent
             radius: root.flatMode ? 0 : 6
-            color: root.flatMode ? "transparent" : devRow.selected ? Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.14) : devMouse.pressed ? Qt.rgba(1, 1, 1, 0.08) : devMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : "transparent"
+            color: devRow.selected ? Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.14) : devMouse.pressed ? root.pressFill : devMouse.containsMouse ? root.hoverFill : "transparent"
             Behavior on color {
                 ColorAnimation {
                     duration: 140
@@ -599,7 +599,7 @@ InfoPopup {
             color: devRow.selected || (root.flatMode && devMouse.containsMouse) ? root.themeFg : Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.86)
             font {
                 family: root.barFont
-                pixelSize: 10
+                pixelSize: 11
                 weight: devRow.selected ? Font.Medium : Font.Normal
             }
             elide: Text.ElideRight
@@ -614,7 +614,7 @@ InfoPopup {
             color: root.themeAccent
             font {
                 family: root.barFont
-                pixelSize: 9
+                pixelSize: 10
                 weight: Font.Medium
             }
         }
@@ -646,14 +646,12 @@ InfoPopup {
         height: parent.height
 
         function backgroundColor() {
-            if (buttonRoot.flatMode)
-                return "transparent";
             if (buttonRoot.active)
                 return Qt.rgba(buttonRoot.themeAccent.r, buttonRoot.themeAccent.g, buttonRoot.themeAccent.b, 0.18);
             if (buttonMouse.pressed)
-                return Qt.rgba(1, 1, 1, 0.08);
+                return root.pressFill;
             if (buttonMouse.containsMouse)
-                return Qt.rgba(1, 1, 1, 0.05);
+                return root.hoverFill;
             return buttonRoot.pillBg;
         }
 
@@ -708,7 +706,7 @@ InfoPopup {
                 color: buttonRoot.foregroundColor(0.78)
                 font {
                     family: root.barFont
-                    pixelSize: 10
+                    pixelSize: 11
                     weight: buttonRoot.active ? Font.Medium : Font.Normal
                 }
             }

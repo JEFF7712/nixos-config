@@ -96,7 +96,7 @@ InfoPopup {
             width: 120
             height: 120
             radius: root.coverRadius
-            color: Qt.rgba(root.pillBg.r, root.pillBg.g, root.pillBg.b, 0.6)
+            color: root.pillBg
             border.width: root.flatMode ? 0 : 1
             border.color: root.pillBorder
             clip: true
@@ -160,7 +160,7 @@ InfoPopup {
             color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.42)
             font {
                 family: root.barFont
-                pixelSize: 9
+                pixelSize: 10
                 italic: true
             }
             elide: Text.ElideRight
@@ -209,7 +209,7 @@ InfoPopup {
             color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.7)
             font {
                 family: root.barFont
-                pixelSize: 9
+                pixelSize: 10
             }
         }
         Text {
@@ -220,7 +220,7 @@ InfoPopup {
             color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.7)
             font {
                 family: root.barFont
-                pixelSize: 9
+                pixelSize: 10
             }
         }
         Item {
@@ -330,7 +330,7 @@ InfoPopup {
             color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.35)
             font {
                 family: root.barFont
-                pixelSize: 7
+                pixelSize: 9
                 weight: Font.Bold
                 letterSpacing: 0.5
             }
@@ -393,7 +393,7 @@ InfoPopup {
         Rectangle {
             anchors.fill: parent
             radius: root.flatMode ? 0 : width / 2
-            color: root.flatMode ? "transparent" : btnMouse.pressed ? Qt.rgba(1, 1, 1, 0.18) : btnMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : (btn.primary || btn.active) ? root.pillBg : "transparent"
+            color: btnMouse.pressed ? root.pressFill : btnMouse.containsMouse ? root.hoverFill : (btn.primary || btn.active) ? root.pillBg : "transparent"
             border.width: root.flatMode ? 0 : 1
             border.color: (btn.active || btnMouse.containsMouse) ? Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.5) : root.pillBorder
             Behavior on color {

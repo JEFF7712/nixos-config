@@ -34,8 +34,9 @@ let
     fg0 = nord6;
     fg1 = nord4;
     fg2 = nord4;
-    fg3 = nord3;
-    fg4 = nord3;
+    # nord3 is a surface tone: as text it is under 2:1 on nord0.
+    fg3 = "#8d99ae";
+    fg4 = "#7b88a1";
     accent = nord8;
     accent2 = nord9;
     red = nord11;
@@ -111,12 +112,9 @@ in
       popupBg = alpha "ee" r.bg0;
       second = r.accent2;
       barRadius = "0";
-      barHeight = "26";
+      barHeight = "28";
       barMargin = "0";
       showWorkspaceNumbers = "true";
-      barInnerHighlight = "#00000000";
-      pillBg = "#00000000";
-      pillBorder = "#00000000";
       flatMode = "true";
       moduleAnimationStyle = "slide";
       popupAttachToBar = "true";
@@ -173,16 +171,6 @@ in
         window-rule {
             geometry-corner-radius 0
             clip-to-geometry true
-        }
-
-        layer-rule {
-            match namespace="^quickshell-topbar$"
-            geometry-corner-radius 0
-        }
-
-        layer-rule {
-            match namespace="^quickshell-popup$"
-            geometry-corner-radius 0
         }
       '';
     };

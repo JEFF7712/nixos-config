@@ -67,6 +67,7 @@ let
     overlay1 = "#8c8fa1";
     overlay2 = "#7c7f93";
     surface2 = "#acb0be";
+    comment = "#7c7f93";
     fishQuote = "#40a02b";
     fishRedirection = "#179299";
     fishAutosuggestion = "#8c8fa1";
@@ -85,12 +86,12 @@ let
         bg = r.bg0;
         base = r.bg0;
         selectedBg = r.bg3;
-        selectedFg = r.bg0;
+        selectedFg = r.fg1;
       };
     };
     qt6 = r: {
       midlight = r.overlay1;
-      highlightedText = r.bg3;
+      highlightedText = r.bg0;
       alternateBase = r.bg2;
       tooltipBase = r.bg2;
       secondaryText = r.fg2;
@@ -141,13 +142,11 @@ let
     wallpaperDir = "${config.assetsPath}/wallpapers/catppuccin";
 
     quickshell = r: {
-      fg = r.pink;
-      bg = alpha "99" r.bg1;
-      second = r.pink;
-      barRadius = "22";
-      barFont = "FiraCode Nerd Font";
-      pillBg = "#00000000";
-      pillBorder = "#00000000";
+      # Latte pink is under 3:1 on its own base, so light text stays neutral.
+      fg = if r.isLight then r.fg1 else r.pink;
+      bg = alpha (if r.isLight then "e6" else "b3") r.bg1;
+      second = if r.isLight then r.fg2 else r.pink;
+      barRadius = "16";
       popupAnimationStyle = "softPop";
     };
 
@@ -179,7 +178,7 @@ let
 
     niri = {
       animations = animations.glide;
-      gaps = 8;
+      gaps = 12;
       borderOff = true;
       focusRingOff = true;
       shadowSoftness = 28;

@@ -54,7 +54,7 @@ InfoPopup {
                 color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.44)
                 font {
                     family: root.barFont
-                    pixelSize: 9
+                    pixelSize: 10
                 }
                 elide: Text.ElideRight
             }
@@ -103,7 +103,7 @@ InfoPopup {
                     color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.55)
                     font {
                         family: root.barFont
-                        pixelSize: 10
+                        pixelSize: 11
                     }
                     elide: Text.ElideRight
                 }
@@ -117,7 +117,7 @@ InfoPopup {
                     anchors.rightMargin: 12
                     height: 6
                     radius: root.flatMode ? 0 : 3
-                    color: root.flatMode ? Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.15) : root.pillBg
+                    color: root.trackColor
 
                     Rectangle {
                         anchors.left: parent.left
@@ -179,7 +179,7 @@ InfoPopup {
                     color: root.themeFg
                     font {
                         family: root.barFont
-                        pixelSize: 10
+                        pixelSize: 11
                         weight: Font.Medium
                     }
                 }
@@ -226,14 +226,12 @@ InfoPopup {
         height: parent.height
 
         function backgroundColor() {
-            if (buttonRoot.flatMode)
-                return "transparent";
             if (buttonRoot.active)
                 return Qt.rgba(buttonRoot.themeAccent.r, buttonRoot.themeAccent.g, buttonRoot.themeAccent.b, 0.18);
             if (buttonMouse.pressed)
-                return Qt.rgba(1, 1, 1, 0.08);
+                return root.pressFill;
             if (buttonMouse.containsMouse)
-                return Qt.rgba(1, 1, 1, 0.05);
+                return root.hoverFill;
             return buttonRoot.pillBg;
         }
 
@@ -270,7 +268,7 @@ InfoPopup {
                 color: Qt.rgba(buttonRoot.themeFg.r, buttonRoot.themeFg.g, buttonRoot.themeFg.b, 0.78)
                 font {
                     family: root.barFont
-                    pixelSize: 10
+                    pixelSize: 11
                 }
             }
         }

@@ -87,6 +87,7 @@ ShellRoot {
     property color themeSecond: "#e8e8e8"
     property color themeWarm: "#e6dcc6"
     property color themeFresh: "#d6eadc"
+    property color themeUrgent: "#f2a19a"
     property var popupScreen: null
     readonly property Services.AudioService sharedAudioService: audioService
     readonly property Services.BrightnessService sharedBrightnessService: brightnessService
@@ -143,6 +144,9 @@ ShellRoot {
     property color pillBg: "#0affffff"
     property color pillBorder: "#14ffffff"
 
+    // Bars run transparent modules; inside popups a button still needs a resting shape.
+    readonly property color popupPillBg: Qt.rgba(themeFg.r, themeFg.g, themeFg.b, 0.07)
+
     readonly property int popupTopMargin: barMarginTop + barHeight + (popupAttachToBar ? 0 : 10)
 
     // Profile theme JSON is sparse — omitted keys must fall back to these defaults
@@ -159,6 +163,7 @@ ShellRoot {
             themeSecond: "#e8e8e8",
             themeWarm: "#e6dcc6",
             themeFresh: "#d6eadc",
+            themeUrgent: "#f2a19a",
             barRadius: 15,
             barHeight: 44,
             barMargin: 10,
@@ -222,6 +227,16 @@ ShellRoot {
                     next.themeWarm = theme.warm;
                 if (theme.fresh)
                     next.themeFresh = theme.fresh;
+                if (theme.red || theme.warm)
+                    next.themeUrgent = theme.red || theme.warm;
+                // Chrome the theme leaves unset follows its text color, so light and
+                // inverted palettes do not inherit white-on-dark lines.
+                const ink = String(next.themeFg).slice(-6);
+                next.dividerColor = "#24" + ink;
+                next.barBorderColor = "#1f" + ink;
+                next.barInnerHighlight = "#00000000";
+                next.pillBg = "#00000000";
+                next.pillBorder = "#00000000";
                 if (theme.barRadius !== undefined && theme.barRadius !== "")
                     next.barRadius = parseInt(theme.barRadius);
                 if (theme.barHeight !== undefined && theme.barHeight !== "")
@@ -395,9 +410,65 @@ ShellRoot {
         target.toggle();
     }
 
-    function prewarmOn(target, screen) {
+    readonly property var popupsByName: ({
+            volume: volumePopup,
+            brightness: brightnessPopup,
+            wifi: wifiPopup,
+            bluetooth: bluetoothPopup,
+            battery: batteryPopup,
+            calendar: calendarPopup,
+            notifications: notificationsPopup,
+            system: systemPopup,
+            media: mediaPopup,
+            home: hassPopup
+        })
+    readonly property string openPopupName: {
+        for (const name in root.popupsByName) {
+            if (root.popupsByName[name].active)
+                return name;
+        }
+        return "";
+    }
+
+    // With a popup already open, resting on another module switches to it (menubar
+    // style). The delay keeps a diagonal pass toward the popup from triggering it.
+    Timer {
+        id: hoverSwitchTimer
+        property var target: null
+        property real centerX: -1
+        interval: 160
+        onTriggered: {
+            if (target && !target.active && root.anyPopupShown)
+                root.showOnly(target, centerX, root.popupScreen);
+        }
+    }
+
+    function hoverModule(target, centerX, screen) {
+        hoverSwitchTimer.stop();
+        if (root.anyPopupShown) {
+            if (screen === root.popupScreen && !target.active) {
+                hoverSwitchTimer.target = target;
+                hoverSwitchTimer.centerX = centerX;
+                hoverSwitchTimer.restart();
+            }
+            return;
+        }
         root.popupScreen = screen;
         target.prewarm();
+    }
+
+    IpcHandler {
+        target: "popup"
+        function toggle(name: string): string {
+            const popup = root.popupsByName[name];
+            if (!popup)
+                return "unknown popup; one of: " + Object.keys(root.popupsByName).join(" ");
+            root.showOnly(popup, -1, root.popupScreen || Quickshell.screens[0]);
+            return "ok";
+        }
+        function close(): void {
+            root.closeAll();
+        }
     }
 
     function closeAll() {
@@ -439,6 +510,9 @@ ShellRoot {
             themeSecond: root.themeSecond
             themeWarm: root.themeWarm
             themeFresh: root.themeFresh
+            themeUrgent: root.themeUrgent
+            openPopup: root.popupScreen === modelData ? root.openPopupName : ""
+            onHoverEnded: hoverSwitchTimer.stop()
             barRadius: root.barRadius
             barHeight: root.barHeight
             barMargin: root.barMargin
@@ -484,16 +558,16 @@ ShellRoot {
             onSystemClicked: centerX => root.showOnly(systemPopup, centerX, modelData)
             onMediaClicked: centerX => root.showOnly(mediaPopup, centerX, modelData)
             onHassClicked: centerX => root.showOnly(hassPopup, centerX, modelData)
-            onVolumeHovered: root.prewarmOn(volumePopup, modelData)
-            onBrightnessHovered: root.prewarmOn(brightnessPopup, modelData)
-            onWifiHovered: root.prewarmOn(wifiPopup, modelData)
-            onBluetoothHovered: root.prewarmOn(bluetoothPopup, modelData)
-            onBatteryHovered: root.prewarmOn(batteryPopup, modelData)
-            onClockHovered: root.prewarmOn(calendarPopup, modelData)
-            onNotificationsHovered: root.prewarmOn(notificationsPopup, modelData)
-            onSystemHovered: root.prewarmOn(systemPopup, modelData)
-            onMediaHovered: root.prewarmOn(mediaPopup, modelData)
-            onHassHovered: root.prewarmOn(hassPopup, modelData)
+            onVolumeHovered: centerX => root.hoverModule(volumePopup, centerX, modelData)
+            onBrightnessHovered: centerX => root.hoverModule(brightnessPopup, centerX, modelData)
+            onWifiHovered: centerX => root.hoverModule(wifiPopup, centerX, modelData)
+            onBluetoothHovered: centerX => root.hoverModule(bluetoothPopup, centerX, modelData)
+            onBatteryHovered: centerX => root.hoverModule(batteryPopup, centerX, modelData)
+            onClockHovered: centerX => root.hoverModule(calendarPopup, centerX, modelData)
+            onNotificationsHovered: centerX => root.hoverModule(notificationsPopup, centerX, modelData)
+            onSystemHovered: centerX => root.hoverModule(systemPopup, centerX, modelData)
+            onMediaHovered: centerX => root.hoverModule(mediaPopup, centerX, modelData)
+            onHassHovered: centerX => root.hoverModule(hassPopup, centerX, modelData)
         }
     }
 
@@ -553,9 +627,10 @@ ShellRoot {
         themeBorder: root.barBorderColor
         innerHighlight: root.barInnerHighlight
         dividerColor: root.dividerColor
-        pillBg: root.pillBg
+        pillBg: root.popupPillBg
         pillBorder: root.pillBorder
         flatMode: root.flatMode
+        barRadius: root.barRadius
         popupAttachToBar: root.popupAttachToBar
         popupAnimationStyle: root.popupAnimationStyle
         barFont: root.barFont
@@ -574,9 +649,10 @@ ShellRoot {
         themeBorder: root.barBorderColor
         innerHighlight: root.barInnerHighlight
         dividerColor: root.dividerColor
-        pillBg: root.pillBg
+        pillBg: root.popupPillBg
         pillBorder: root.pillBorder
         flatMode: root.flatMode
+        barRadius: root.barRadius
         popupAttachToBar: root.popupAttachToBar
         popupAnimationStyle: root.popupAnimationStyle
         barFont: root.barFont
@@ -595,9 +671,10 @@ ShellRoot {
         themeBorder: root.barBorderColor
         innerHighlight: root.barInnerHighlight
         dividerColor: root.dividerColor
-        pillBg: root.pillBg
+        pillBg: root.popupPillBg
         pillBorder: root.pillBorder
         flatMode: root.flatMode
+        barRadius: root.barRadius
         popupAttachToBar: root.popupAttachToBar
         popupAnimationStyle: root.popupAnimationStyle
         barFont: root.barFont
@@ -616,9 +693,10 @@ ShellRoot {
         themeBorder: root.barBorderColor
         innerHighlight: root.barInnerHighlight
         dividerColor: root.dividerColor
-        pillBg: root.pillBg
+        pillBg: root.popupPillBg
         pillBorder: root.pillBorder
         flatMode: root.flatMode
+        barRadius: root.barRadius
         popupAttachToBar: root.popupAttachToBar
         popupAnimationStyle: root.popupAnimationStyle
         barFont: root.barFont
@@ -637,9 +715,10 @@ ShellRoot {
         themeBorder: root.barBorderColor
         innerHighlight: root.barInnerHighlight
         dividerColor: root.dividerColor
-        pillBg: root.pillBg
+        pillBg: root.popupPillBg
         pillBorder: root.pillBorder
         flatMode: root.flatMode
+        barRadius: root.barRadius
         popupAttachToBar: root.popupAttachToBar
         popupAnimationStyle: root.popupAnimationStyle
         barFont: root.barFont
@@ -657,9 +736,10 @@ ShellRoot {
         themeBorder: root.barBorderColor
         innerHighlight: root.barInnerHighlight
         dividerColor: root.dividerColor
-        pillBg: root.pillBg
+        pillBg: root.popupPillBg
         pillBorder: root.pillBorder
         flatMode: root.flatMode
+        barRadius: root.barRadius
         popupAttachToBar: root.popupAttachToBar
         popupAnimationStyle: root.popupAnimationStyle
         barFont: root.barFont
@@ -678,9 +758,10 @@ ShellRoot {
         themeBorder: root.barBorderColor
         innerHighlight: root.barInnerHighlight
         dividerColor: root.dividerColor
-        pillBg: root.pillBg
+        pillBg: root.popupPillBg
         pillBorder: root.pillBorder
         flatMode: root.flatMode
+        barRadius: root.barRadius
         popupAttachToBar: root.popupAttachToBar
         popupAnimationStyle: root.popupAnimationStyle
         barFont: root.barFont
@@ -698,12 +779,14 @@ ShellRoot {
         themeAccent: root.themeAccent
         themeRawBg: root.themeRawBg
         themeWarm: root.themeWarm
+        themeUrgent: root.themeUrgent
         themeBorder: root.barBorderColor
         innerHighlight: root.barInnerHighlight
         dividerColor: root.dividerColor
-        pillBg: root.pillBg
+        pillBg: root.popupPillBg
         pillBorder: root.pillBorder
         flatMode: root.flatMode
+        barRadius: root.barRadius
         popupAttachToBar: root.popupAttachToBar
         popupAnimationStyle: root.popupAnimationStyle
         barFont: root.barFont
@@ -723,9 +806,10 @@ ShellRoot {
         themeBorder: root.barBorderColor
         innerHighlight: root.barInnerHighlight
         dividerColor: root.dividerColor
-        pillBg: root.pillBg
+        pillBg: root.popupPillBg
         pillBorder: root.pillBorder
         flatMode: root.flatMode
+        barRadius: root.barRadius
         popupAttachToBar: root.popupAttachToBar
         popupAnimationStyle: root.popupAnimationStyle
         barFont: root.barFont
@@ -745,9 +829,10 @@ ShellRoot {
         themeBorder: root.barBorderColor
         innerHighlight: root.barInnerHighlight
         dividerColor: root.dividerColor
-        pillBg: root.pillBg
+        pillBg: root.popupPillBg
         pillBorder: root.pillBorder
         flatMode: root.flatMode
+        barRadius: root.barRadius
         popupAttachToBar: root.popupAttachToBar
         popupAnimationStyle: root.popupAnimationStyle
         barFont: root.barFont
@@ -774,7 +859,7 @@ ShellRoot {
         themeWarm: root.themeWarm
         themeBorder: root.barBorderColor
         innerHighlight: root.barInnerHighlight
-        pillBg: root.pillBg
+        pillBg: root.popupPillBg
         flatMode: root.flatMode
         barRadius: root.barRadius
         barFont: root.barFont
@@ -865,13 +950,13 @@ ShellRoot {
         themeWarm: root.themeWarm
         themeBorder: root.barBorderColor
         innerHighlight: root.barInnerHighlight
-        pillBg: root.pillBg
+        pillBg: root.popupPillBg
         pillBorder: root.pillBorder
         flatMode: root.flatMode
+        barRadius: root.barRadius
         popupAttachToBar: root.popupAttachToBar
         popupAnimationStyle: root.popupAnimationStyle
         barFont: root.barFont
-        barRadius: root.barRadius
         topMargin: root.popupTopMargin
         barMargin: root.barMargin
     }
@@ -916,11 +1001,20 @@ ShellRoot {
     property string switcherActiveProfile: ""
     property int switcherFocusedIndex: -1
 
+    // Start keyboard focus on the current profile once both reads have landed.
+    function focusActiveProfile(): void {
+        if (root.switcherShown && root.switcherFocusedIndex < 0)
+            root.switcherFocusedIndex = root.switcherProfiles.indexOf(root.switcherActiveProfile);
+    }
+    onSwitcherProfilesChanged: root.focusActiveProfile()
+    onSwitcherActiveProfileChanged: root.focusActiveProfile()
+
     function openProfileSwitcher(): void {
         root.closeAll();
         switcherListProc.running = true;
         switcherActiveProc.running = true;
         root.switcherShown = true;
+        root.focusActiveProfile();
     }
 
     function closeProfileSwitcher(): void {
@@ -983,6 +1077,13 @@ ShellRoot {
             profiles: root.switcherProfiles
             activeProfile: root.switcherActiveProfile
             focusedIndex: root.switcherFocusedIndex
+            themeFg: root.themeFg
+            themeBg: root.popupBg
+            themeAccent: root.themeAccent
+            themeRawBg: root.themeRawBg
+            flatMode: root.flatMode
+            barRadius: root.barRadius
+            barFont: root.barFont
             onCloseRequested: root.closeProfileSwitcher()
             onFocusRequested: index => {
                 root.switcherFocusedIndex = index;
@@ -993,34 +1094,41 @@ ShellRoot {
         }
     }
 
-    PanelWindow {
-        id: catcher
-        screen: root.popupScreen
-        // Warm a tiny surface on hover/prewarm; expand only while a popup is interactive
-        // so we do not cover the desktop (or steal clicks) during idle warm.
-        readonly property bool interactive: root.anyPopupShown
-        visible: catcher.interactive || root.anyPopupWarming
-        anchors {
-            top: true
-            bottom: catcher.interactive
-            left: true
-            right: catcher.interactive
-        }
-        margins {
-            top: 64
-        }
-        implicitWidth: catcher.interactive ? 0 : 1
-        implicitHeight: catcher.interactive ? 0 : 1
-        exclusiveZone: -1
-        color: "transparent"
-        WlrLayershell.namespace: "quickshell-catcher"
-        WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    // One per screen: a click anywhere outside the bar or popup dismisses it.
+    Variants {
+        model: Quickshell.screens
 
-        MouseArea {
-            anchors.fill: parent
-            enabled: catcher.interactive
-            onClicked: root.closeAll()
+        PanelWindow {
+            id: catcher
+            property var modelData
+            screen: modelData
+            // Warm a tiny surface on hover/prewarm; expand only while a popup is interactive
+            // so we do not cover the desktop (or steal clicks) during idle warm.
+            readonly property bool interactive: root.anyPopupShown
+            visible: catcher.interactive || root.anyPopupWarming
+            anchors {
+                top: true
+                bottom: catcher.interactive
+                left: true
+                right: catcher.interactive
+            }
+            margins {
+                top: root.barMarginTop + root.barHeight
+            }
+            implicitWidth: catcher.interactive ? 0 : 1
+            implicitHeight: catcher.interactive ? 0 : 1
+            exclusiveZone: -1
+            color: "transparent"
+            WlrLayershell.namespace: "quickshell-catcher"
+            WlrLayershell.layer: WlrLayer.Top
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+            MouseArea {
+                anchors.fill: parent
+                enabled: catcher.interactive
+                acceptedButtons: Qt.AllButtons
+                onClicked: root.closeAll()
+            }
         }
     }
 }

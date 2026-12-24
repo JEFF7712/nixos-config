@@ -21,7 +21,7 @@ let
     accentBg = "rgba(255, 255, 255, 0.24)";
     accentFg = bg0;
     destructiveBg = err;
-    destructiveFg = fg0;
+    destructiveFg = bg0;
     windowBg = "rgba(20, 20, 20, 0.54)";
     windowFg = fg1;
     viewBg = "rgba(20, 20, 20, 0.44)";
@@ -47,14 +47,11 @@ in
       second = "#e8e8e8";
       warm = "#e6dcc6";
       fresh = "#d6eadc";
-      barHeight = "30";
-      barMarginTop = "7";
-      exclusiveZoneOffset = "-3";
-      barRadius = "10";
+      red = "#ffb3ab";
+      barHeight = "32";
+      barMargin = "8";
+      barRadius = "15";
       barBorder = "#00000000";
-      barInnerHighlight = "#00000000";
-      pillBg = "#00000000";
-      pillBorder = "#00000000";
       showClockDate = "false";
       showWorkspaceNumbers = "false";
       popupAnimationStyle = "quickFade";
@@ -120,7 +117,6 @@ in
 
         layer-rule {
             match namespace="^quickshell-topbar$"
-            geometry-corner-radius 15
             opacity 0.9
             background-effect {
                 blur true
@@ -132,7 +128,6 @@ in
 
         layer-rule {
             match namespace="^quickshell-popup$"
-            geometry-corner-radius 15
             opacity 0.9
             background-effect {
                 blur true
@@ -199,7 +194,7 @@ in
         cursorText = bg0;
         foreground = fg1;
         background = bg0;
-        selectionForeground = bg0;
+        selectionForeground = fg0;
         selectionBackground = bg3;
         color0 = bg1;
         color8 = bg3;

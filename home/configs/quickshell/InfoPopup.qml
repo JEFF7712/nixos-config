@@ -23,6 +23,11 @@ PanelWindow {
     property color pillBg: Qt.rgba(1, 1, 1, 0.05)
     property color pillBorder: Qt.rgba(1, 1, 1, 0.1)
     property bool flatMode: false
+    property int barRadius: 12
+    readonly property color hoverFill: Qt.rgba(themeFg.r, themeFg.g, themeFg.b, 0.07)
+    readonly property color pressFill: Qt.rgba(themeFg.r, themeFg.g, themeFg.b, 0.13)
+    // Unfilled slider, meter and toggle groove.
+    readonly property color trackColor: Qt.rgba(themeFg.r, themeFg.g, themeFg.b, 0.18)
     property bool popupAttachToBar: false
     property bool edgeSlide: false
     property string popupAnimationStyle: "softPop"
@@ -52,8 +57,8 @@ PanelWindow {
     readonly property bool active: shown || opening || closing
     // niri blur follows the layer-shell rect, not QML opacity — unmap with the chrome.
     readonly property bool mapped: shown || opening || warming || closing
-    readonly property int cardRadius: flatMode ? 0 : 15
-    readonly property int sideMargin: popupAttachToBar ? barMargin : 10
+    readonly property int cardRadius: flatMode ? 0 : Math.min(16, barRadius)
+    readonly property int sideMargin: barMargin
     readonly property int maxPopupHeight: screen ? Math.max(240, screen.height - root.topMargin - 16) : 800
     readonly property int rawContentHeight: headerColumn.implicitHeight + contentColumn.implicitHeight + 34
     readonly property int contentHeight: Math.min(root.maxPopupHeight, root.rawContentHeight)
@@ -64,13 +69,13 @@ PanelWindow {
     readonly property real hiddenOpacity: attachedSlide ? 1.0 : floatSlide ? 0.72 : quickFade ? 0.0 : 0.0
     readonly property real hiddenScale: attachedSlide ? 1.0 : quickFade ? 0.985 : unfold ? 0.98 : 0.96
     readonly property int motionDuration: quickFade ? 190 : unfold ? 220 : 180
-    readonly property bool moduleAnchored: !popupAttachToBar && anchorCenterX >= 0 && frozenLeft >= 0
+    readonly property bool moduleAnchored: anchorCenterX >= 0 && frozenLeft >= 0
     readonly property int warmPulseMs: 200
     readonly property int keepWarmMs: 1500
 
     function freezeAnchor() {
         const outW = screen ? screen.width : 0;
-        root.frozenLeft = PopupAnchor.clampedLeft(root.anchorCenterX, root.implicitWidth, outW, root.barMargin);
+        root.frozenLeft = PopupAnchor.clampedLeft(root.anchorCenterX, root.implicitWidth, outW, root.sideMargin);
     }
 
     function lockPose() {
@@ -132,8 +137,7 @@ PanelWindow {
         showTimer.stop();
         warmTimer.stop();
         root.closing = false;
-        if (!root.attachedSlide)
-            root.freezeAnchor();
+        root.freezeAnchor();
         // Two-tick settle for every style: unlock Behaviors, then flip shown.
         // Same-tick unlock+show can still snap (Behavior enable races the pose bind).
         root.lockPose();
@@ -188,7 +192,7 @@ PanelWindow {
         right: root.moduleAnchored ? 0 : (root.popupPosition === "right" ? root.sideMargin : 0)
         left: root.moduleAnchored ? root.frozenLeft : (root.popupPosition === "left" ? root.sideMargin : 0)
     }
-    implicitWidth: 300
+    implicitWidth: 320
     implicitHeight: {
         // If unmap lags, a full-size transparent buffer still gets niri blur.
         if (root.warming || root.opening || root.closing)
@@ -338,7 +342,7 @@ PanelWindow {
                         opacity: 0.7
                         font {
                             family: root.barFont
-                            pixelSize: 9
+                            pixelSize: 10
                             letterSpacing: 1.6
                             weight: Font.Medium
                         }

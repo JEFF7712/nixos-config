@@ -105,6 +105,7 @@ def quickshell(p, profile_dir, out):
             "second": p["dim"],
             "warm": p["yellow"],
             "fresh": p["green"],
+            "red": p["red"],
             "dividerColor": p["surface"],
         }
     )

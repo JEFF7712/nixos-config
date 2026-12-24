@@ -151,7 +151,7 @@ InfoPopup {
                 color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.55)
                 font {
                     family: root.barFont
-                    pixelSize: 9
+                    pixelSize: 10
                 }
                 elide: Text.ElideRight
             }
@@ -249,7 +249,7 @@ InfoPopup {
                     color: parent.active ? parent.themeAccent : Qt.rgba(parent.themeFg.r, parent.themeFg.g, parent.themeFg.b, 0.75)
                     font {
                         family: root.barFont
-                        pixelSize: 10
+                        pixelSize: 11
                         weight: parent.active ? Font.Medium : Font.Normal
                     }
                 }
@@ -270,7 +270,7 @@ InfoPopup {
             color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.6)
             font {
                 family: root.barFont
-                pixelSize: 10
+                pixelSize: 11
             }
         }
 
@@ -282,7 +282,7 @@ InfoPopup {
             color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.6)
             font {
                 family: root.barFont
-                pixelSize: 10
+                pixelSize: 11
             }
         }
 
@@ -374,7 +374,7 @@ InfoPopup {
                                 color: root.themeFg
                                 font {
                                     family: root.barFont
-                                    pixelSize: 10
+                                    pixelSize: 11
                                     weight: Font.Medium
                                 }
                             }
@@ -385,7 +385,7 @@ InfoPopup {
                             color: matrix.streaming ? root.themeAccent : Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.5)
                             font {
                                 family: root.barFont
-                                pixelSize: 8
+                                pixelSize: 9
                             }
                             elide: Text.ElideRight
                             width: parent.width
@@ -516,7 +516,7 @@ InfoPopup {
             color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.55)
             font {
                 family: root.barFont
-                pixelSize: 9
+                pixelSize: 10
             }
         }
 
@@ -568,7 +568,7 @@ InfoPopup {
             color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.55)
             font {
                 family: root.barFont
-                pixelSize: 10
+                pixelSize: 11
                 weight: Font.Medium
             }
         }
@@ -686,7 +686,7 @@ InfoPopup {
             color: Qt.rgba(1, 0.45, 0.4, 0.9)
             font {
                 family: root.barFont
-                pixelSize: 10
+                pixelSize: 11
             }
         }
     }
@@ -836,7 +836,7 @@ InfoPopup {
                     color: Qt.rgba(rowRoot.themeFg.r, rowRoot.themeFg.g, rowRoot.themeFg.b, 0.5)
                     font {
                         family: root.barFont
-                        pixelSize: 9
+                        pixelSize: 10
                     }
                     elide: Text.ElideRight
                 }
@@ -1242,14 +1242,12 @@ InfoPopup {
         opacity: buttonRoot.enabled ? 1.0 : 0.45
 
         function backgroundColor() {
-            if (buttonRoot.flatMode)
-                return "transparent";
             if (buttonRoot.active)
                 return Qt.rgba(buttonRoot.themeAccent.r, buttonRoot.themeAccent.g, buttonRoot.themeAccent.b, 0.18);
             if (buttonMouse.pressed)
-                return Qt.rgba(1, 1, 1, 0.08);
+                return root.pressFill;
             if (buttonMouse.containsMouse)
-                return Qt.rgba(1, 1, 1, 0.05);
+                return root.hoverFill;
             return buttonRoot.pillBg;
         }
 
@@ -1293,7 +1291,7 @@ InfoPopup {
                 color: buttonRoot.foregroundColor(0.78)
                 font {
                     family: root.barFont
-                    pixelSize: 10
+                    pixelSize: 11
                     weight: buttonRoot.active ? Font.Medium : Font.Normal
                 }
             }
@@ -1345,7 +1343,7 @@ InfoPopup {
             color: Qt.rgba(sliderRoot.themeFg.r, sliderRoot.themeFg.g, sliderRoot.themeFg.b, 0.55)
             font {
                 family: root.barFont
-                pixelSize: 10
+                pixelSize: 11
             }
         }
 
@@ -1358,7 +1356,7 @@ InfoPopup {
             anchors.rightMargin: 12
             height: 6
             radius: sliderRoot.flatMode ? 0 : 3
-            color: sliderRoot.pillBg
+            color: root.trackColor
 
             Rectangle {
                 anchors.left: parent.left
@@ -1400,7 +1398,7 @@ InfoPopup {
             color: sliderRoot.themeFg
             font {
                 family: root.barFont
-                pixelSize: 10
+                pixelSize: 11
                 weight: Font.Medium
             }
         }
@@ -1427,7 +1425,7 @@ InfoPopup {
             color: Qt.rgba(stepperRoot.themeFg.r, stepperRoot.themeFg.g, stepperRoot.themeFg.b, 0.55)
             font {
                 family: root.barFont
-                pixelSize: 10
+                pixelSize: 11
             }
         }
 
@@ -1455,7 +1453,7 @@ InfoPopup {
                 color: stepperRoot.themeFg
                 font {
                     family: root.barFont
-                    pixelSize: 10
+                    pixelSize: 11
                     weight: Font.Medium
                 }
             }
@@ -1508,7 +1506,7 @@ InfoPopup {
             color: Qt.rgba(fieldRoot.themeFg.r, fieldRoot.themeFg.g, fieldRoot.themeFg.b, 0.55)
             font {
                 family: root.barFont
-                pixelSize: 9
+                pixelSize: 10
             }
         }
 

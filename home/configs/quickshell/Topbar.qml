@@ -29,6 +29,8 @@ PanelWindow {
     property color themeSecond
     property color themeWarm
     property color themeFresh
+    property color themeUrgent
+    property color tooltipBg: themeRawBg
 
     property int barRadius: 15
     property int barHeight: 44
@@ -59,6 +61,10 @@ PanelWindow {
     property string motionStyle: "default"
     property bool showWorkspaceIndicator: true
     property bool iconOnlyHover: false
+    // Floating bars: modules sit inside the bar's curve instead of poking past it.
+    readonly property int pillInset: 3
+    readonly property int pillRadius: Math.max(4, Math.min(barRadius, barHeight / 2) - pillInset)
+    readonly property int endInset: Math.max(4, Math.min(barRadius, barHeight / 2) / 2)
     readonly property bool dryMotion: motionStyle === "dry"
     readonly property int hoverMs: dryMotion ? 150 : 240
     readonly property int valueMs: dryMotion ? 120 : 160
@@ -72,6 +78,8 @@ PanelWindow {
     // select-quickshell-theme has applied so Mod+B / cold start never flash it.
     property bool themeReady: false
 
+    // Name of the popup open on this screen ("" when none); its module stays lit.
+    property string openPopup: ""
     property int notificationCount: 0
     property bool focusActive: false
     readonly property bool cavaRequested: mediaPill.visible
@@ -101,16 +109,62 @@ PanelWindow {
     signal hassClicked(real anchorCenterX)
     signal focusToggleRequested
     // Predictive layershell prewarm before click (InfoPopup.prewarm).
-    signal wifiHovered
-    signal volumeHovered
-    signal brightnessHovered
-    signal bluetoothHovered
-    signal batteryHovered
-    signal clockHovered
-    signal notificationsHovered
-    signal systemHovered
-    signal mediaHovered
-    signal hassHovered
+    signal wifiHovered(real anchorCenterX)
+    signal volumeHovered(real anchorCenterX)
+    signal brightnessHovered(real anchorCenterX)
+    signal bluetoothHovered(real anchorCenterX)
+    signal batteryHovered(real anchorCenterX)
+    signal clockHovered(real anchorCenterX)
+    signal notificationsHovered(real anchorCenterX)
+    signal systemHovered(real anchorCenterX)
+    signal mediaHovered(real anchorCenterX)
+    signal hassHovered(real anchorCenterX)
+
+    signal hoverEnded
+
+    function fgAlpha(a) {
+        return Qt.rgba(topbarWindow.themeFg.r, topbarWindow.themeFg.g, topbarWindow.themeFg.b, a);
+    }
+
+    // Touchpads send many small deltas; only a full wheel notch counts as a step.
+    function wheelSteps(area, delta) {
+        if (area.wheelAcc * delta < 0)
+            area.wheelAcc = 0;
+        area.wheelAcc += delta;
+        const steps = Math.trunc(area.wheelAcc / 120);
+        area.wheelAcc -= steps * 120;
+        return steps;
+    }
+
+    property Item tipItem: null
+    property bool tipShown: false
+
+    function showTip(item) {
+        topbarWindow.tipItem = item;
+        if (!topbarWindow.tipShown)
+            tipTimer.restart();
+    }
+
+    function hideTip(item) {
+        // The next module's enter lands before this one's exit; it already took over.
+        if (topbarWindow.tipItem !== item)
+            return;
+        topbarWindow.hoverEnded();
+        tipTimer.stop();
+        topbarWindow.tipItem = null;
+        topbarWindow.tipShown = false;
+    }
+
+    onOpenPopupChanged: {
+        tipTimer.stop();
+        topbarWindow.tipShown = false;
+    }
+
+    Timer {
+        id: tipTimer
+        interval: 450
+        onTriggered: topbarWindow.tipShown = topbarWindow.tipItem !== null && topbarWindow.openPopup === ""
+    }
 
     function pillCenterX(item) {
         if (!item || !item.visible)
@@ -135,9 +189,16 @@ PanelWindow {
     function networkIcon() {
         if (topbarWindow.networkService.wiredConnected)
             return "󰈀";
-        if (topbarWindow.networkService.activeSsid)
-            return "󰖩";
-        return "󰖪";
+        if (!topbarWindow.networkService.activeSsid)
+            return "󰤮";
+        const strength = topbarWindow.networkService.activeSignal;
+        if (strength >= 75)
+            return "󰤨";
+        if (strength >= 50)
+            return "󰤥";
+        if (strength >= 25)
+            return "󰤢";
+        return "󰤟";
     }
 
     function volumeIcon() {
@@ -162,21 +223,61 @@ PanelWindow {
         return "󰃠";
     }
 
+    readonly property bool batteryDischarging: powerService.available && powerService.state === "discharging"
+    readonly property bool batteryLow: batteryDischarging && powerService.chargePercent <= 20
+    readonly property bool batteryCritical: batteryDischarging && powerService.chargePercent <= 10
+
     function batteryIcon() {
-        const percent = topbarWindow.powerService.chargePercent;
         if (!topbarWindow.powerService.available)
             return "󰁹";
+        const step = Math.max(0, Math.min(10, Math.round(topbarWindow.powerService.chargePercent / 10)));
         if (topbarWindow.powerService.state === "charging")
-            return "󰂄";
-        if (percent > 90)
-            return "󰁹";
-        if (percent > 70)
-            return "󰂀";
-        if (percent > 40)
-            return "󰁾";
-        if (percent > 10)
-            return "󰁼";
-        return "󰂎";
+            return ["󰢟", "󰢜", "󰂆", "󰂇", "󰂈", "󰢝", "󰂉", "󰢞", "󰂊", "󰂋", "󰂅"][step];
+        return ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"][step];
+    }
+
+    function bluetoothIcon() {
+        if (!topbarWindow.bluetoothService.enabled)
+            return "󰂲";
+        return topbarWindow.bluetoothService.connectedCount > 0 ? "󰂱" : "󰂯";
+    }
+
+    function bluetoothTip() {
+        if (!topbarWindow.bluetoothService.enabled)
+            return "Bluetooth off";
+        const names = [];
+        const devices = topbarWindow.bluetoothService.devices;
+        for (let i = 0; i < devices.count; i++) {
+            if (devices.get(i).connected)
+                names.push(devices.get(i).name);
+        }
+        if (names.length > 0)
+            return names.join(", ");
+        const count = topbarWindow.bluetoothService.connectedCount;
+        return count > 0 ? count + " connected" : "Bluetooth on, nothing connected";
+    }
+
+    function networkTip() {
+        if (topbarWindow.networkService.wiredConnected)
+            return "Wired";
+        if (topbarWindow.networkService.activeSsid)
+            return topbarWindow.networkService.activeSsid + "  " + topbarWindow.networkService.activeSignal + "%";
+        return topbarWindow.networkService.wifiEnabled ? "Not connected" : "Wi-Fi off";
+    }
+
+    function batteryTip() {
+        const p = topbarWindow.powerService;
+        if (!p.available)
+            return "No battery";
+        const parts = [p.chargePercent + "%", p.state];
+        if (p.secondsRemaining > 0 && (p.state === "charging" || p.state === "discharging")) {
+            const mins = Math.round(p.secondsRemaining / 60);
+            const span = mins >= 60 ? Math.floor(mins / 60) + "h " + (mins % 60) + "m" : mins + "m";
+            parts.push(span + (p.state === "charging" ? " to full" : " left"));
+        }
+        if (p.profile)
+            parts.push(p.profile);
+        return parts.join("  ");
     }
 
     function hassConnected() {
@@ -252,7 +353,7 @@ PanelWindow {
         anchors.fill: parent
         radius: topbarWindow.barRadius
         color: topbarWindow.themeBg
-        border.width: 1
+        border.width: topbarWindow.flatMode ? 0 : 1
         border.color: topbarWindow.barBorderColor
 
         Rectangle {
@@ -274,7 +375,7 @@ PanelWindow {
 
             Rectangle {
                 anchors.fill: parent
-                radius: topbarWindow.flatMode ? 0 : 10
+                radius: topbarWindow.flatMode ? 0 : topbarWindow.pillRadius
                 color: topbarWindow.pillBg
                 border.width: topbarWindow.flatMode ? 0 : 1
                 border.color: topbarWindow.pillBorder
@@ -309,13 +410,13 @@ PanelWindow {
             visible: topbarWindow.showWorkspaces
             anchors.left: clockArea.right
             anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: topbarWindow.flatMode ? 0 : 14
+            anchors.leftMargin: topbarWindow.flatMode ? 0 : 6
             width: visible ? wsRow.implicitWidth : 0
-            height: visible ? (topbarWindow.flatMode ? parent.height : wsRow.implicitHeight) : 0
+            height: visible ? parent.height : 0
 
             Row {
                 id: wsRow
-                spacing: topbarWindow.flatMode ? 0 : (topbarWindow.showWorkspaceNumbers ? 8 : 6)
+                spacing: topbarWindow.flatMode || !topbarWindow.showWorkspaceNumbers ? 0 : 8
                 anchors.verticalCenter: parent.verticalCenter
 
                 Repeater {
@@ -354,73 +455,96 @@ PanelWindow {
             id: rightGroup
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            anchors.rightMargin: topbarWindow.flatMode ? 0 : 12
-            spacing: topbarWindow.flatMode ? 0 : 6
+            anchors.rightMargin: topbarWindow.flatMode ? 4 : topbarWindow.endInset
+            spacing: 0
 
             StatPill {
                 id: privacyPill
+                tip: topbarWindow.audioService.privacySummary || "In use"
+                hint: "middle-click mutes the mic"
+                alert: true
                 visible: topbarWindow.audioService.micCaptureActive || topbarWindow.audioService.cameraCaptureActive || topbarWindow.audioService.screenCaptureActive
                 icon: topbarWindow.audioService.screenCaptureActive ? "󰹑" : topbarWindow.audioService.cameraCaptureActive ? "󰄀" : (topbarWindow.audioService.sourceMuted ? "󰍭" : "󰍬")
                 value: topbarWindow.audioService.privacySummary.indexOf("·") !== -1 ? topbarWindow.audioService.privacySummary : ""
                 tint: topbarWindow.themeWarm
                 onActivated: topbarWindow.volumeClicked(topbarWindow.pillCenterX(privacyPill))
-                onHovered: topbarWindow.volumeHovered()
+                onHovered: topbarWindow.volumeHovered(topbarWindow.pillCenterX(privacyPill))
                 onMiddleClicked: topbarWindow.audioService.toggleSourceMute()
             }
             StatPill {
                 id: volumePill
+                open: topbarWindow.openPopup === "volume"
+                tip: (topbarWindow.audioService.activeOutputLabel || "Output") + (topbarWindow.audioService.muted ? "  muted" : "  " + topbarWindow.audioService.volumePercent + "%")
+                hint: "scroll to adjust, middle-click to mute"
+                dim: topbarWindow.audioService.muted
                 visible: topbarWindow.showVolume
                 icon: topbarWindow.volumeIcon()
                 value: (!topbarWindow.audioService.available || topbarWindow.audioService.muted || topbarWindow.audioService.volumePercent === 100 || topbarWindow.audioService.volumePercent === 0) ? "" : topbarWindow.audioService.volumePercent + "%"
-                tint: topbarWindow.audioService.muted ? Qt.rgba(topbarWindow.themeFg.r, topbarWindow.themeFg.g, topbarWindow.themeFg.b, 0.4) : topbarWindow.themeAccent
+                tint: topbarWindow.themeAccent
                 onActivated: topbarWindow.volumeClicked(topbarWindow.pillCenterX(volumePill))
-                onHovered: topbarWindow.volumeHovered()
+                onHovered: topbarWindow.volumeHovered(topbarWindow.pillCenterX(volumePill))
                 onMiddleClicked: topbarWindow.audioService.toggleMute()
                 onRightClicked: topbarWindow.audioService.openMixer()
                 onScrolled: delta => topbarWindow.audioService.adjustVolume(delta)
             }
             StatPill {
                 id: brightnessPill
+                open: topbarWindow.openPopup === "brightness"
+                tip: "Brightness  " + topbarWindow.brightnessService.averagePercent + "%"
+                hint: "scroll to adjust"
                 visible: topbarWindow.showBrightness
                 icon: topbarWindow.brightnessIcon()
                 value: (!topbarWindow.brightnessService.available || topbarWindow.brightnessService.averagePercent === 100 || topbarWindow.brightnessService.averagePercent === 0) ? "" : topbarWindow.brightnessService.averagePercent + "%"
                 tint: topbarWindow.themeAccent
                 onActivated: topbarWindow.brightnessClicked(topbarWindow.pillCenterX(brightnessPill))
-                onHovered: topbarWindow.brightnessHovered()
+                onHovered: topbarWindow.brightnessHovered(topbarWindow.pillCenterX(brightnessPill))
                 onScrolled: delta => topbarWindow.brightnessService.adjustAll(delta > 0 ? 1 : -1)
             }
             StatPill {
                 id: vpnPill
+                tip: "VPN  " + topbarWindow.networkService.vpnName
+                hint: "right-click for settings"
                 visible: topbarWindow.showNetwork && topbarWindow.networkService.vpnConnected
                 icon: "󰦝"
                 value: ""
                 tint: topbarWindow.themeFresh
                 onActivated: topbarWindow.wifiClicked(topbarWindow.pillCenterX(vpnPill))
-                onHovered: topbarWindow.wifiHovered()
+                onHovered: topbarWindow.wifiHovered(topbarWindow.pillCenterX(vpnPill))
                 onRightClicked: topbarWindow.networkService.openSettings()
             }
             StatPill {
                 id: networkPill
+                open: topbarWindow.openPopup === "wifi"
+                tip: topbarWindow.networkTip()
+                hint: "right-click for settings"
+                dim: !topbarWindow.networkService.connected
                 visible: topbarWindow.showNetwork
                 icon: topbarWindow.networkIcon()
                 value: ""
-                tint: topbarWindow.themeSecond
+                tint: topbarWindow.themeAccent
                 onActivated: topbarWindow.wifiClicked(topbarWindow.pillCenterX(networkPill))
-                onHovered: topbarWindow.wifiHovered()
+                onHovered: topbarWindow.wifiHovered(topbarWindow.pillCenterX(networkPill))
                 onRightClicked: topbarWindow.networkService.openSettings()
             }
             StatPill {
                 id: bluetoothPill
+                open: topbarWindow.openPopup === "bluetooth"
+                tip: topbarWindow.bluetoothTip()
+                hint: "right-click for the manager"
                 visible: topbarWindow.showBluetooth
-                icon: "󰂯"
+                icon: topbarWindow.bluetoothIcon()
+                dim: !topbarWindow.bluetoothService.enabled
                 value: ""
-                tint: topbarWindow.themeSecond
+                tint: topbarWindow.themeAccent
                 onActivated: topbarWindow.bluetoothClicked(topbarWindow.pillCenterX(bluetoothPill))
-                onHovered: topbarWindow.bluetoothHovered()
+                onHovered: topbarWindow.bluetoothHovered(topbarWindow.pillCenterX(bluetoothPill))
                 onRightClicked: topbarWindow.bluetoothService.openManager()
             }
             StatPill {
                 id: caffeinePill
+                tip: "Staying awake"
+                hint: "click to allow sleep"
+                alert: true
                 visible: topbarWindow.showBattery && topbarWindow.powerService.idleInhibited
                 icon: "󰅶"
                 value: ""
@@ -430,38 +554,54 @@ PanelWindow {
             }
             StatPill {
                 id: batteryPill
+                open: topbarWindow.openPopup === "battery"
+                tip: topbarWindow.batteryTip()
+                hint: "scroll to change power profile"
+                alert: topbarWindow.batteryLow
+                dim: !topbarWindow.powerService.available
                 visible: topbarWindow.showBattery
                 icon: topbarWindow.batteryIcon()
                 value: !topbarWindow.powerService.available || topbarWindow.powerService.chargePercent === 100 ? "" : topbarWindow.powerService.chargePercent + "%"
-                tint: topbarWindow.themeAccent
+                tint: topbarWindow.batteryCritical ? topbarWindow.themeUrgent : topbarWindow.batteryLow ? topbarWindow.themeWarm : topbarWindow.themeAccent
                 onActivated: topbarWindow.batteryClicked(topbarWindow.pillCenterX(batteryPill))
-                onHovered: topbarWindow.batteryHovered()
+                onHovered: topbarWindow.batteryHovered(topbarWindow.pillCenterX(batteryPill))
                 onRightClicked: topbarWindow.powerService.cycleProfile(1)
                 onScrolled: delta => topbarWindow.powerService.cycleProfile(delta > 0 ? 1 : -1)
             }
             StatPill {
                 id: notifPill
+                open: topbarWindow.openPopup === "notifications"
+                tip: topbarWindow.focusActive ? "Focus mode on" : topbarWindow.notificationCount + (topbarWindow.notificationCount === 1 ? " notification" : " notifications")
+                hint: "right-click toggles focus mode"
+                alert: topbarWindow.focusActive
                 visible: topbarWindow.showNotifications && (topbarWindow.focusActive || topbarWindow.notificationCount > 0)
                 icon: topbarWindow.focusActive ? "󰂛" : "󰂚"
                 value: topbarWindow.notificationCount > 9 ? "9+" : (topbarWindow.notificationCount > 0 ? topbarWindow.notificationCount.toString() : "")
-                tint: topbarWindow.focusActive ? topbarWindow.themeWarm : (topbarWindow.notificationCount > 0 ? topbarWindow.themeAccent : topbarWindow.themeSecond)
+                tint: topbarWindow.focusActive ? topbarWindow.themeWarm : topbarWindow.themeAccent
                 onActivated: topbarWindow.notificationsClicked(topbarWindow.pillCenterX(notifPill))
-                onHovered: topbarWindow.notificationsHovered()
+                onHovered: topbarWindow.notificationsHovered(topbarWindow.pillCenterX(notifPill))
                 onMiddleClicked: topbarWindow.focusToggleRequested()
                 onRightClicked: topbarWindow.focusToggleRequested()
             }
             StatPill {
                 id: hassPill
+                open: topbarWindow.openPopup === "home"
+                tip: topbarWindow.hassConnected() ? "Home Assistant" : "Home Assistant, offline"
+                hint: "right-click to refresh"
+                dim: !topbarWindow.hassConnected()
                 visible: topbarWindow.showHass && topbarWindow.onHomeNetwork
                 icon: "󰋜"
                 value: ""
-                tint: topbarWindow.hassConnected() ? topbarWindow.themeAccent : topbarWindow.themeSecond
+                tint: topbarWindow.themeAccent
                 onActivated: topbarWindow.hassClicked(topbarWindow.pillCenterX(hassPill))
-                onHovered: topbarWindow.hassHovered()
+                onHovered: topbarWindow.hassHovered(topbarWindow.pillCenterX(hassPill))
                 onRightClicked: topbarWindow.hassService.refresh()
             }
             StatPill {
                 id: systemPill
+                open: topbarWindow.openPopup === "system"
+                tip: "System"
+                hint: "right-click to lock"
                 visible: topbarWindow.showSystem
                 icon: ""
                 iconSource: Qt.resolvedUrl("nixos-snowflake.png")
@@ -469,24 +609,29 @@ PanelWindow {
                 tint: topbarWindow.themeAccent
                 tintIcon: true
                 onActivated: topbarWindow.systemClicked(topbarWindow.pillCenterX(systemPill))
-                onHovered: topbarWindow.systemHovered()
+                onHovered: topbarWindow.systemHovered(topbarWindow.pillCenterX(systemPill))
                 onRightClicked: topbarWindow.systemService.lock()
             }
         }
 
         Item {
             id: clockArea
+            readonly property bool open: topbarWindow.openPopup === "calendar"
+            property string tip: ""
+            readonly property string hint: ""
             visible: topbarWindow.showClock
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: topbarWindow.flatMode ? 0 : 14
+            anchors.leftMargin: topbarWindow.flatMode ? 0 : topbarWindow.endInset
             width: visible ? clockColumn.implicitWidth + 16 : 0
-            height: visible ? (topbarWindow.flatMode ? topbarWindow.barHeight : clockColumn.implicitHeight + 8) : 0
+            height: visible ? topbarWindow.barHeight : 0
 
             Rectangle {
                 anchors.fill: parent
-                radius: topbarWindow.flatMode ? 0 : 10
-                color: topbarWindow.iconOnlyHover ? topbarWindow.pillBg : (clockMouse.pressed ? Qt.rgba(1, 1, 1, 0.12) : clockMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : topbarWindow.pillBg)
+                anchors.topMargin: topbarWindow.flatMode ? 0 : topbarWindow.pillInset
+                anchors.bottomMargin: topbarWindow.flatMode ? 0 : topbarWindow.pillInset
+                radius: topbarWindow.flatMode ? 0 : topbarWindow.pillRadius
+                color: clockMouse.pressed ? topbarWindow.fgAlpha(0.16) : clockArea.open ? topbarWindow.fgAlpha(0.12) : (clockMouse.containsMouse && !topbarWindow.iconOnlyHover) ? topbarWindow.fgAlpha(0.08) : topbarWindow.pillBg
                 border.width: topbarWindow.flatMode ? 0 : 1
                 border.color: topbarWindow.iconOnlyHover ? topbarWindow.pillBorder : (clockMouse.containsMouse ? Qt.rgba(topbarWindow.themeAccent.r, topbarWindow.themeAccent.g, topbarWindow.themeAccent.b, 0.55) : topbarWindow.pillBorder)
 
@@ -513,7 +658,7 @@ PanelWindow {
                     id: clockTime
                     Layout.alignment: Qt.AlignHCenter
                     text: Qt.formatTime(new Date(), "h:mm AP")
-                    color: topbarWindow.iconOnlyHover ? (clockMouse.containsMouse ? topbarWindow.themeAccent : Qt.rgba(topbarWindow.themeFg.r, topbarWindow.themeFg.g, topbarWindow.themeFg.b, 0.55)) : topbarWindow.themeAccent
+                    color: clockMouse.containsMouse || clockArea.open ? topbarWindow.themeAccent : topbarWindow.fgAlpha(0.92)
                     Behavior on color {
                         ColorAnimation {
                             duration: topbarWindow.hoverMs
@@ -523,8 +668,8 @@ PanelWindow {
                     font {
                         family: topbarWindow.barFont
                         pixelSize: 12
-                        weight: Font.Light
-                        letterSpacing: 1.2
+                        weight: Font.Medium
+                        letterSpacing: 0.4
                     }
                     Timer {
                         interval: 10000
@@ -534,6 +679,7 @@ PanelWindow {
                         onTriggered: {
                             clockTime.text = Qt.formatTime(new Date(), "h:mm AP");
                             clockDate.text = Qt.formatDate(new Date(), "ddd d MMM").toUpperCase();
+                            clockArea.tip = Qt.formatDate(new Date(), "dddd, d MMMM");
                         }
                     }
                 }
@@ -560,8 +706,14 @@ PanelWindow {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: topbarWindow.clockClicked(topbarWindow.pillCenterX(clockArea))
-                onContainsMouseChanged: if (containsMouse)
-                    topbarWindow.clockHovered()
+                onContainsMouseChanged: {
+                    if (containsMouse) {
+                        topbarWindow.clockHovered(topbarWindow.pillCenterX(clockArea));
+                        topbarWindow.showTip(clockArea);
+                    } else {
+                        topbarWindow.hideTip(clockArea);
+                    }
+                }
             }
         }
 
@@ -571,12 +723,15 @@ PanelWindow {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter
 
+            readonly property bool open: topbarWindow.openPopup === "media"
+            readonly property string tip: topbarWindow.mediaService.title + (topbarWindow.mediaService.artist ? "  " + topbarWindow.mediaService.artist : "")
+            readonly property string hint: "middle-click plays or pauses, scroll skips"
             readonly property bool flat: topbarWindow.flatMode
             readonly property bool playing: topbarWindow.mediaService.playing
-            readonly property color tint: playing ? topbarWindow.themeAccent : Qt.rgba(topbarWindow.themeFg.r, topbarWindow.themeFg.g, topbarWindow.themeFg.b, 0.55)
+            readonly property color tint: playing ? topbarWindow.themeAccent : topbarWindow.fgAlpha(0.55)
 
-            width: mediaContent.implicitWidth + (flat ? 16 : 22)
-            height: flat ? topbarWindow.barHeight : 26
+            width: mediaContent.implicitWidth + 20
+            height: topbarWindow.barHeight
             clip: true
 
             Behavior on width {
@@ -588,8 +743,10 @@ PanelWindow {
 
             Rectangle {
                 anchors.fill: parent
-                radius: mediaPill.flat ? 0 : 10
-                color: topbarWindow.iconOnlyHover ? topbarWindow.pillBg : (mediaMouse.pressed ? Qt.rgba(1, 1, 1, 0.12) : mediaMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : topbarWindow.pillBg)
+                anchors.topMargin: mediaPill.flat ? 0 : topbarWindow.pillInset
+                anchors.bottomMargin: mediaPill.flat ? 0 : topbarWindow.pillInset
+                radius: mediaPill.flat ? 0 : topbarWindow.pillRadius
+                color: mediaMouse.pressed ? topbarWindow.fgAlpha(0.16) : mediaPill.open ? topbarWindow.fgAlpha(0.12) : (mediaMouse.containsMouse && !topbarWindow.iconOnlyHover) ? topbarWindow.fgAlpha(0.08) : topbarWindow.pillBg
                 Behavior on color {
                     ColorAnimation {
                         duration: topbarWindow.hoverMs
@@ -636,10 +793,10 @@ PanelWindow {
 
                     Text {
                         text: mediaPill.playing ? "󰏤" : "󰐊"
-                        color: topbarWindow.iconOnlyHover ? (mediaMouse.containsMouse ? topbarWindow.themeAccent : Qt.rgba(topbarWindow.themeFg.r, topbarWindow.themeFg.g, topbarWindow.themeFg.b, 0.5)) : (mediaMouse.containsMouse ? mediaPill.tint : Qt.rgba(topbarWindow.themeFg.r, topbarWindow.themeFg.g, topbarWindow.themeFg.b, 0.75))
+                        color: topbarWindow.iconOnlyHover ? (mediaMouse.containsMouse ? topbarWindow.themeAccent : topbarWindow.fgAlpha(0.5)) : (mediaMouse.containsMouse ? mediaPill.tint : topbarWindow.fgAlpha(0.75))
                         font {
                             family: topbarWindow.iconFont
-                            pixelSize: 10
+                            pixelSize: 12
                         }
                         Behavior on color {
                             ColorAnimation {
@@ -655,7 +812,7 @@ PanelWindow {
                         opacity: 0.85
                         font {
                             family: topbarWindow.barFont
-                            pixelSize: 10
+                            pixelSize: 11
                             weight: Font.Medium
                         }
                     }
@@ -691,6 +848,7 @@ PanelWindow {
 
             MouseArea {
                 id: mediaMouse
+                property int wheelAcc: 0
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
@@ -701,12 +859,19 @@ PanelWindow {
                     else
                         topbarWindow.mediaClicked(topbarWindow.pillCenterX(mediaPill));
                 }
-                onContainsMouseChanged: if (containsMouse)
-                    topbarWindow.mediaHovered()
+                onContainsMouseChanged: {
+                    if (containsMouse) {
+                        topbarWindow.mediaHovered(topbarWindow.pillCenterX(mediaPill));
+                        topbarWindow.showTip(mediaPill);
+                    } else {
+                        topbarWindow.hideTip(mediaPill);
+                    }
+                }
                 onWheel: event => {
-                    if (event.angleDelta.y > 0)
+                    const steps = topbarWindow.wheelSteps(mediaMouse, event.angleDelta.y);
+                    if (steps > 0)
                         topbarWindow.mediaService.next();
-                    else if (event.angleDelta.y < 0)
+                    else if (steps < 0)
                         topbarWindow.mediaService.previous();
                     event.accepted = true;
                 }
@@ -747,7 +912,7 @@ PanelWindow {
             Text {
                 Layout.fillWidth: true
                 text: topbarWindow.activeTitle
-                color: topbarWindow.activeTitle === "no active window" ? Qt.rgba(topbarWindow.themeFg.r, topbarWindow.themeFg.g, topbarWindow.themeFg.b, 0.4) : topbarWindow.themeFg
+                color: topbarWindow.activeTitle === "no active window" ? topbarWindow.fgAlpha(0.4) : topbarWindow.themeFg
                 elide: Text.ElideRight
                 font {
                     family: topbarWindow.barFont
@@ -765,6 +930,58 @@ PanelWindow {
         }
     }
 
+    PopupWindow {
+        id: tipWindow
+        readonly property string tip: topbarWindow.tipItem ? topbarWindow.tipItem.tip : ""
+        readonly property string hint: topbarWindow.tipItem ? topbarWindow.tipItem.hint : ""
+        visible: topbarWindow.tipShown && tip !== ""
+        anchor.window: topbarWindow
+        anchor.rect.x: topbarWindow.tipItem ? topbarWindow.pillCenterX(topbarWindow.tipItem) - topbarWindow.barMargin : 0
+        anchor.rect.y: topbarWindow.barHeight + 6
+        anchor.edges: Edges.Top
+        anchor.gravity: Edges.Bottom
+        anchor.adjustment: PopupAdjustment.SlideX
+        implicitWidth: tipColumn.implicitWidth + 20
+        implicitHeight: tipColumn.implicitHeight + 12
+        color: "transparent"
+        // Never take the pointer, or the module below would lose its hover.
+        mask: Region {}
+
+        Rectangle {
+            anchors.fill: parent
+            radius: topbarWindow.flatMode ? 0 : 8
+            color: topbarWindow.tooltipBg
+            border.width: 1
+            border.color: topbarWindow.fgAlpha(0.14)
+
+            Column {
+                id: tipColumn
+                anchors.centerIn: parent
+                spacing: 2
+
+                Text {
+                    text: tipWindow.tip
+                    color: topbarWindow.themeFg
+                    font {
+                        family: topbarWindow.barFont
+                        pixelSize: 11
+                        weight: Font.Medium
+                    }
+                }
+
+                Text {
+                    visible: tipWindow.hint !== ""
+                    text: tipWindow.hint
+                    color: topbarWindow.fgAlpha(0.62)
+                    font {
+                        family: topbarWindow.barFont
+                        pixelSize: 10
+                    }
+                }
+            }
+        }
+    }
+
     component TrayIcon: Item {
         id: trayRoot
         required property var modelData
@@ -773,6 +990,8 @@ PanelWindow {
         height: 16
 
         readonly property var trayItem: trayRoot.modelData
+        readonly property string tip: trayRoot.trayItem ? (trayRoot.trayItem.tooltipTitle || trayRoot.trayItem.title || trayRoot.trayItem.id || "") : ""
+        readonly property string hint: ""
         readonly property bool hovered: trayMouse.containsMouse
         readonly property bool pressed: trayMouse.pressed
 
@@ -830,7 +1049,9 @@ PanelWindow {
         MouseArea {
             id: trayMouse
             anchors.fill: parent
+            anchors.margins: -3
             hoverEnabled: true
+            onContainsMouseChanged: containsMouse ? topbarWindow.showTip(trayRoot) : topbarWindow.hideTip(trayRoot)
             cursorShape: Qt.PointingHandCursor
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
             onClicked: mouse => {
@@ -872,8 +1093,8 @@ PanelWindow {
         readonly property bool noNumbers: !topbarWindow.showWorkspaceNumbers
         readonly property bool flat: topbarWindow.flatMode
 
-        width: flat ? (topbarWindow.showWorkspaceNumbers ? 28 : 18) : (noNumbers ? (isActive ? 30 : 14) : 28)
-        height: flat ? topbarWindow.barHeight : (noNumbers ? 14 : 24)
+        width: noNumbers ? (isActive ? 32 : 18) : 28
+        height: topbarWindow.barHeight
 
         Behavior on width {
             NumberAnimation {
@@ -884,10 +1105,12 @@ PanelWindow {
 
         Rectangle {
             id: wsBase
-            anchors.fill: parent
-            radius: wsRoot.flat ? 0 : (wsRoot.noNumbers ? 4 : 9)
+            anchors.centerIn: parent
+            width: wsRoot.noNumbers ? parent.width - 8 : parent.width
+            height: wsRoot.noNumbers ? 10 : wsRoot.flat ? parent.height : 24
+            radius: wsRoot.flat ? 0 : (wsRoot.noNumbers ? 5 : 9)
 
-            color: (wsRoot.flat && topbarWindow.showWorkspaceNumbers) ? "transparent" : wsRoot.noNumbers ? (wsRoot.urgent && !wsRoot.isActive ? topbarWindow.themeWarm : Qt.rgba(topbarWindow.themeAccent.r, topbarWindow.themeAccent.g, topbarWindow.themeAccent.b, wsRoot.isActive ? 1.0 : wsMouse.containsMouse ? 0.7 : wsRoot.isOccupied ? 0.55 : 0.25)) : (wsMouse.pressed ? Qt.rgba(1, 1, 1, 0.12) : wsMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : wsRoot.urgent && !wsRoot.isActive ? Qt.rgba(topbarWindow.themeWarm.r, topbarWindow.themeWarm.g, topbarWindow.themeWarm.b, 0.18) : Qt.rgba(1, 1, 1, wsRoot.isOccupied ? 0.05 : 0.025))
+            color: (wsRoot.flat && topbarWindow.showWorkspaceNumbers) ? "transparent" : wsRoot.noNumbers ? (wsRoot.urgent && !wsRoot.isActive ? topbarWindow.themeUrgent : Qt.rgba(topbarWindow.themeAccent.r, topbarWindow.themeAccent.g, topbarWindow.themeAccent.b, wsRoot.isActive ? 1.0 : wsMouse.containsMouse ? 0.7 : wsRoot.isOccupied ? 0.55 : 0.25)) : (wsMouse.pressed ? topbarWindow.fgAlpha(0.12) : wsMouse.containsMouse ? topbarWindow.fgAlpha(0.08) : wsRoot.urgent && !wsRoot.isActive ? Qt.rgba(topbarWindow.themeUrgent.r, topbarWindow.themeUrgent.g, topbarWindow.themeUrgent.b, 0.18) : topbarWindow.fgAlpha(wsRoot.isOccupied ? 0.05 : 0.025))
             Behavior on color {
                 ColorAnimation {
                     duration: topbarWindow.hoverMs
@@ -896,7 +1119,7 @@ PanelWindow {
             }
 
             border.width: (wsRoot.noNumbers || wsRoot.flat) ? 0 : 1
-            border.color: wsRoot.isActive ? "transparent" : wsRoot.urgent ? Qt.rgba(topbarWindow.themeWarm.r, topbarWindow.themeWarm.g, topbarWindow.themeWarm.b, 0.75) : wsMouse.containsMouse ? Qt.rgba(topbarWindow.themeAccent.r, topbarWindow.themeAccent.g, topbarWindow.themeAccent.b, 0.55) : Qt.rgba(1, 1, 1, wsRoot.isOccupied ? 0.16 : 0.06)
+            border.color: wsRoot.isActive ? "transparent" : wsRoot.urgent ? Qt.rgba(topbarWindow.themeUrgent.r, topbarWindow.themeUrgent.g, topbarWindow.themeUrgent.b, 0.75) : wsMouse.containsMouse ? Qt.rgba(topbarWindow.themeAccent.r, topbarWindow.themeAccent.g, topbarWindow.themeAccent.b, 0.55) : topbarWindow.fgAlpha(wsRoot.isOccupied ? 0.16 : 0.06)
             Behavior on border.color {
                 ColorAnimation {
                     duration: topbarWindow.dryMotion ? 150 : 320
@@ -931,10 +1154,10 @@ PanelWindow {
                 anchors.centerIn: parent
                 text: wsRoot.wsId
                 visible: topbarWindow.showWorkspaceNumbers
-                color: wsRoot.isActive ? topbarWindow.themeRawBg : wsRoot.urgent ? topbarWindow.themeWarm : wsRoot.isOccupied ? topbarWindow.themeFg : Qt.rgba(topbarWindow.themeFg.r, topbarWindow.themeFg.g, topbarWindow.themeFg.b, 0.32)
+                color: wsRoot.isActive ? topbarWindow.themeRawBg : wsRoot.urgent ? topbarWindow.themeUrgent : wsRoot.isOccupied ? topbarWindow.themeFg : topbarWindow.fgAlpha(0.45)
                 font {
                     family: topbarWindow.barFont
-                    pixelSize: wsRoot.isActive ? 12 : 11
+                    pixelSize: 12
                     weight: wsRoot.isActive ? Font.Bold : Font.Medium
                 }
                 scale: {
@@ -974,12 +1197,15 @@ PanelWindow {
 
         MouseArea {
             id: wsMouse
+            property int wheelAcc: 0
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: topbarWindow.niriService.focusWorkspace(topbarWindow.screen.name, wsRoot.wsId)
             onWheel: event => {
-                topbarWindow.niriService.focusAdjacent(topbarWindow.screen.name, event.angleDelta.y > 0 ? -1 : 1);
+                const steps = topbarWindow.wheelSteps(wsMouse, event.angleDelta.y);
+                if (steps !== 0)
+                    topbarWindow.niriService.focusAdjacent(topbarWindow.screen.name, steps > 0 ? -1 : 1);
                 event.accepted = true;
             }
         }
@@ -992,6 +1218,11 @@ PanelWindow {
         property string value
         property color tint
         property bool tintIcon: false
+        property bool alert: false
+        property bool dim: false
+        property bool open: false
+        property string tip: ""
+        property string hint: ""
         signal activated
         signal hovered
         signal middleClicked
@@ -1001,10 +1232,11 @@ PanelWindow {
         readonly property bool flat: topbarWindow.flatMode
         readonly property bool hasValue: statRoot.value !== ""
         readonly property bool slideValue: topbarWindow.moduleAnimationStyle === "slide"
+        readonly property bool lit: statMouse.containsMouse || statRoot.open
         readonly property bool hasIconImage: statRoot.iconSource.toString() !== ""
 
-        width: statContent.implicitWidth + (flat ? 16 : 22)
-        height: flat ? topbarWindow.barHeight : 26
+        width: statContent.implicitWidth + (hasValue ? 16 : 14)
+        height: topbarWindow.barHeight
         clip: true
 
         Behavior on width {
@@ -1016,8 +1248,10 @@ PanelWindow {
 
         Rectangle {
             anchors.fill: parent
-            radius: statRoot.flat ? 0 : 10
-            color: topbarWindow.iconOnlyHover ? topbarWindow.pillBg : (statMouse.pressed ? Qt.rgba(1, 1, 1, 0.12) : statMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : topbarWindow.pillBg)
+            anchors.topMargin: statRoot.flat ? 0 : topbarWindow.pillInset
+            anchors.bottomMargin: statRoot.flat ? 0 : topbarWindow.pillInset
+            radius: statRoot.flat ? 0 : topbarWindow.pillRadius
+            color: statMouse.pressed ? topbarWindow.fgAlpha(0.16) : statRoot.open ? topbarWindow.fgAlpha(0.12) : (statMouse.containsMouse && !topbarWindow.iconOnlyHover) ? topbarWindow.fgAlpha(0.08) : topbarWindow.pillBg
             Behavior on color {
                 ColorAnimation {
                     duration: topbarWindow.hoverMs
@@ -1048,7 +1282,7 @@ PanelWindow {
                 anchors.fill: parent
                 radius: parent.radius
                 color: statRoot.tint
-                opacity: !topbarWindow.iconOnlyHover && statMouse.containsMouse ? 0.18 : 0.0
+                opacity: !topbarWindow.iconOnlyHover && statRoot.lit ? 0.12 : 0.0
                 Behavior on opacity {
                     NumberAnimation {
                         duration: topbarWindow.hoverMs
@@ -1060,14 +1294,14 @@ PanelWindow {
             RowLayout {
                 id: statContent
                 anchors.centerIn: parent
-                spacing: statRoot.hasValue ? 6 : 0
+                spacing: statRoot.hasValue ? 4 : 0
 
                 Item {
                     id: statIconBox
                     Layout.preferredWidth: 16
                     Layout.preferredHeight: 16
                     Layout.alignment: Qt.AlignVCenter
-                    readonly property color iconColor: topbarWindow.iconOnlyHover ? (statMouse.containsMouse ? topbarWindow.themeAccent : Qt.rgba(topbarWindow.themeFg.r, topbarWindow.themeFg.g, topbarWindow.themeFg.b, 0.5)) : ((statRoot.tintIcon || statMouse.containsMouse) ? statRoot.tint : Qt.rgba(topbarWindow.themeFg.r, topbarWindow.themeFg.g, topbarWindow.themeFg.b, 0.75))
+                    readonly property color iconColor: statRoot.lit || statRoot.tintIcon || statRoot.alert ? statRoot.tint : topbarWindow.fgAlpha(statRoot.dim ? 0.42 : 0.82)
                     readonly property real glyphScale: {
                         if (topbarWindow.dryMotion)
                             return 1.0;
@@ -1103,7 +1337,7 @@ PanelWindow {
                             color: statIconBox.iconColor
                             font {
                                 family: topbarWindow.iconFont
-                                pixelSize: 10
+                                pixelSize: 13
                             }
                             Behavior on color {
                                 ColorAnimation {
@@ -1164,11 +1398,11 @@ PanelWindow {
                         id: valueText
                         text: statRoot.value
                         x: statRoot.slideValue && !statRoot.hasValue ? -implicitWidth : 0
-                        color: topbarWindow.themeFg
-                        opacity: statRoot.slideValue ? 0.85 : (statRoot.hasValue ? 0.85 : 0.0)
+                        color: statRoot.alert ? statRoot.tint : topbarWindow.themeFg
+                        opacity: statRoot.slideValue ? 0.92 : (statRoot.hasValue ? 0.92 : 0.0)
                         font {
                             family: topbarWindow.barFont
-                            pixelSize: 10
+                            pixelSize: 11
                             weight: Font.Medium
                         }
 
@@ -1205,10 +1439,19 @@ PanelWindow {
                 else
                     statRoot.activated();
             }
-            onContainsMouseChanged: if (containsMouse)
-                statRoot.hovered()
+            property int wheelAcc: 0
+            onContainsMouseChanged: {
+                if (containsMouse) {
+                    statRoot.hovered();
+                    topbarWindow.showTip(statRoot);
+                } else {
+                    topbarWindow.hideTip(statRoot);
+                }
+            }
             onWheel: event => {
-                statRoot.scrolled(event.angleDelta.y);
+                const steps = topbarWindow.wheelSteps(statMouse, event.angleDelta.y);
+                for (let i = 0; i < Math.abs(steps); i++)
+                    statRoot.scrolled(steps > 0 ? 1 : -1);
                 event.accepted = true;
             }
         }
