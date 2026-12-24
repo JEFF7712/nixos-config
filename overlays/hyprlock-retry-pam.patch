@@ -1,8 +1,7 @@
-diff --git a/src/auth/Auth.cpp b/src/auth/Auth.cpp
-index f725965..fa46612 100644
---- a/src/auth/Auth.cpp
-+++ b/src/auth/Auth.cpp
-@@ -33,6 +33,18 @@ void CAuth::submitInput(const std::string& input) {
+diff -ru a/src/auth/Auth.cpp b/src/auth/Auth.cpp
+--- a/src/auth/Auth.cpp	2026-12-23 16:25:45.819094296 -0600
++++ b/src/auth/Auth.cpp	2026-12-23 16:25:45.831558464 -0600
+@@ -33,6 +33,18 @@
      g_pHyprlock->clearPasswordBuffer();
  }
 
@@ -21,11 +20,10 @@ index f725965..fa46612 100644
  bool CAuth::checkWaiting() {
      return std::ranges::any_of(m_vImpls, [](const auto& i) { return i->checkWaiting(); });
  }
-diff --git a/src/auth/Auth.hpp b/src/auth/Auth.hpp
-index 16c2be0..a6f0257 100644
---- a/src/auth/Auth.hpp
-+++ b/src/auth/Auth.hpp
-@@ -33,6 +33,7 @@ class CAuth {
+diff -ru a/src/auth/Auth.hpp b/src/auth/Auth.hpp
+--- a/src/auth/Auth.hpp	2026-12-23 16:25:45.819094296 -0600
++++ b/src/auth/Auth.hpp	2026-12-23 16:25:45.831621650 -0600
+@@ -33,6 +33,7 @@
      void                       start();
 
      void                       submitInput(const std::string& input);
@@ -33,11 +31,10 @@ index 16c2be0..a6f0257 100644
      bool                       checkWaiting();
 
      const std::string&         getCurrentFailText();
-diff --git a/src/auth/Pam.cpp b/src/auth/Pam.cpp
-index 43546c4..474c418 100644
---- a/src/auth/Pam.cpp
-+++ b/src/auth/Pam.cpp
-@@ -33,12 +33,16 @@ int conv(int num_msg, const struct pam_message** msg, struct pam_response** resp
+diff -ru a/src/auth/Pam.cpp b/src/auth/Pam.cpp
+--- a/src/auth/Pam.cpp	2026-12-23 16:25:45.819094296 -0600
++++ b/src/auth/Pam.cpp	2026-12-23 16:25:45.844362013 -0600
+@@ -46,11 +46,12 @@
                      CONVERSATIONSTATE->prompt = PROMPT;
                      g_pHyprlock->enqueueForceUpdateTimers();
 
@@ -46,18 +43,13 @@ index 43546c4..474c418 100644
 +                        CONVERSATIONSTATE->waitForInput();
                  }
 
--                // Needed for unlocks via SIGUSR1
--                if (g_pHyprlock->isFadingOutOrTerminating())
-+                if (CONVERSATIONSTATE->retryRequested || CONVERSATIONSTATE->checkingFace || g_pHyprlock->isFadingOutOrTerminating()) {
-+                    for (int j = 0; j < i; ++j)
-+                        free(pamReply[j].resp);
-+                    free(pamReply);
-                     return PAM_CONV_ERR;
-+                }
+                 // Needed for unlocks via SIGUSR1
+-                if (CONVERSATIONSTATE->terminateRequested || g_pHyprlock->isFadingOutOrTerminating())
++                if (CONVERSATIONSTATE->retryRequested || CONVERSATIONSTATE->checkingFace || CONVERSATIONSTATE->terminateRequested || g_pHyprlock->isFadingOutOrTerminating())
+                     return abortConversation();
 
                  pamReply[i].resp = strdup(CONVERSATIONSTATE->input.c_str());
-                 initialPrompt    = false;
-@@ -72,6 +76,10 @@ CPam::CPam() {
+@@ -85,6 +86,10 @@
          m_sPamModule = "su";
      }
 
@@ -68,7 +60,7 @@ index 43546c4..474c418 100644
      m_username = getUsernameForCurrentUid();
 
      m_sConversationState.waitForInput = [this]() { this->waitForInput(); };
-@@ -83,8 +91,9 @@ CPam::~CPam() {
+@@ -96,8 +101,9 @@
 
  void CPam::init() {
      m_thread = std::thread([this]() {
@@ -78,9 +70,9 @@ index 43546c4..474c418 100644
 +            resetConversation(checkingFace);
 
              // For grace or SIGUSR1 unlocks
-             if (g_pHyprlock->isFadingOutOrTerminating())
-@@ -96,12 +105,18 @@ void CPam::init() {
-             if (g_pHyprlock->isFadingOutOrTerminating())
+             if (m_sConversationState.terminateRequested || g_pHyprlock->isFadingOutOrTerminating())
+@@ -109,12 +115,18 @@
+             if (m_sConversationState.terminateRequested || g_pHyprlock->isFadingOutOrTerminating())
                  return;
 
 -            if (!AUTHENTICATED)
@@ -101,7 +93,7 @@ index 43546c4..474c418 100644
          }
      });
  }
-@@ -115,11 +130,12 @@ bool CPam::auth() {
+@@ -128,11 +140,12 @@
          return false;
      }
 
@@ -116,7 +108,7 @@ index 43546c4..474c418 100644
          return false;
      }
 
-@@ -132,12 +148,12 @@ bool CPam::auth() {
+@@ -145,12 +158,12 @@
      if (ret != PAM_SUCCESS) {
          if (!m_sConversationState.failTextFromPam)
              m_sConversationState.failText = ret == PAM_AUTH_ERR ? "Authentication failed" : "pam_authenticate failed";
@@ -131,7 +123,7 @@ index 43546c4..474c418 100644
 
      return true;
  }
-@@ -151,6 +167,18 @@ void CPam::waitForInput() {
+@@ -165,6 +178,18 @@
      m_bBlockInput = true;
  }
 
@@ -150,7 +142,7 @@ index 43546c4..474c418 100644
  void CPam::handleInput(const std::string& input) {
      std::unique_lock<std::mutex> lk(m_sConversationState.inputMutex);
 
-@@ -181,10 +209,14 @@ void CPam::terminate() {
+@@ -200,10 +225,14 @@
          m_thread.join();
  }
 
@@ -165,21 +157,21 @@ index 43546c4..474c418 100644
      m_sConversationState.inputRequested    = false;
 +    m_sConversationState.retryRequested    = false;
      m_sConversationState.failTextFromPam   = false;
-     m_bBlockInput = false;
+     m_bBlockInput                          = false;
  }
-diff --git a/src/auth/Pam.hpp b/src/auth/Pam.hpp
-index a526db9..fce3749 100644
---- a/src/auth/Pam.hpp
-+++ b/src/auth/Pam.hpp
-@@ -22,12 +22,15 @@ class CPam : public IAuthImplementation {
-         bool                    waitingForPamAuth = false;
-         bool                    inputRequested    = false;
-         bool                    failTextFromPam   = false;
-+        bool                    retryRequested   = false;
-+        bool                    checkingFace     = false;
-         std::function<void()>   waitForInput      = []() {};
+diff -ru a/src/auth/Pam.hpp b/src/auth/Pam.hpp
+--- a/src/auth/Pam.hpp	2026-12-23 16:25:45.819094296 -0600
++++ b/src/auth/Pam.hpp	2026-12-23 16:26:52.007738430 -0600
+@@ -23,6 +23,8 @@
+         bool                    waitingForPamAuth  = false;
+         bool                    inputRequested     = false;
+         bool                    failTextFromPam    = false;
++        bool                    retryRequested     = false;
++        bool                    checkingFace       = false;
+         std::atomic_bool        terminateRequested = false;
+         std::function<void()>   waitForInput       = []() {};
      };
-
+@@ -30,6 +32,7 @@
      CPam();
 
      void waitForInput();
@@ -187,7 +179,7 @@ index a526db9..fce3749 100644
 
      virtual ~CPam();
      virtual eAuthImplementations getImplType() {
-@@ -46,9 +49,10 @@ class CPam : public IAuthImplementation {
+@@ -48,9 +51,10 @@
 
      bool                  m_bBlockInput = false;
 
@@ -200,11 +192,10 @@ index a526db9..fce3749 100644
 -    void                  resetConversation();
 +    void                  resetConversation(bool checkingFace);
  };
-diff --git a/src/core/hyprlock.cpp b/src/core/hyprlock.cpp
-index 9a66eea..01d6a2d 100644
---- a/src/core/hyprlock.cpp
-+++ b/src/core/hyprlock.cpp
-@@ -667,6 +667,8 @@ void CHyprlock::handleKeySym(xkb_keysym_t sym, bool composed) {
+diff -ru a/src/core/hyprlock.cpp b/src/core/hyprlock.cpp
+--- a/src/core/hyprlock.cpp	2026-12-23 16:25:45.819353754 -0600
++++ b/src/core/hyprlock.cpp	2026-12-23 16:25:45.832340265 -0600
+@@ -671,6 +671,8 @@
          Log::logger->log(Log::INFO, "Clearing password buffer");
 
          m_sPasswordState.passBuffer = "";
@@ -213,10 +204,9 @@ index 9a66eea..01d6a2d 100644
      } else if (SYM == XKB_KEY_Return || SYM == XKB_KEY_KP_Enter) {
          Log::logger->log(Log::INFO, "Authenticating");
 
-diff --git a/src/renderer/widgets/Label.cpp b/src/renderer/widgets/Label.cpp
-index 1df4eb4..8664d5c 100644
---- a/src/renderer/widgets/Label.cpp
-+++ b/src/renderer/widgets/Label.cpp
+diff -ru a/src/renderer/widgets/Label.cpp b/src/renderer/widgets/Label.cpp
+--- a/src/renderer/widgets/Label.cpp	2026-12-23 16:25:45.820565483 -0600
++++ b/src/renderer/widgets/Label.cpp	2026-12-23 16:25:45.832579981 -0600
 @@ -3,11 +3,13 @@
  #include "../AsyncResourceManager.hpp"
  #include "../../helpers/Log.hpp"
@@ -231,7 +221,7 @@ index 1df4eb4..8664d5c 100644
  #include <stdexcept>
 
  CLabel::~CLabel() {
-@@ -181,8 +183,16 @@ CBox CLabel::getBoundingBoxWl() const {
+@@ -181,8 +183,16 @@
  }
 
  void CLabel::onClick(uint32_t button, bool down, const Vector2D& pos) {
