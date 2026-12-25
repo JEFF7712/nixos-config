@@ -90,6 +90,7 @@ in
 
     home.activation.initDesktopProfiles = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       PROFILES_DIR="$HOME/.config/desktop-profiles"
+      $DRY_RUN_CMD mkdir -p "$PROFILES_DIR"
       ACTIVE_LINK="$PROFILES_DIR/active-niri-overrides.kdl"
       ACTIVE_FILE="$PROFILES_DIR/active"
       VARIANT_FILE="$PROFILES_DIR/active-variant"
