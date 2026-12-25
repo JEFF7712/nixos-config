@@ -18,6 +18,12 @@ Scope {
     readonly property string nixGeneration: model.nixGeneration
     readonly property string lastError: model.lastError
 
+    readonly property var lab: model.lab
+    readonly property bool labPending: model.labPending
+    function refreshLab(): void {
+        model.refreshLab();
+    }
+
     function lock(): void {
         model.lock();
     }

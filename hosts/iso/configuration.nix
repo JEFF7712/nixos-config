@@ -34,6 +34,10 @@
 
   nix = {
     package = pkgs.nix;
+    settings.extra-substituters = [ "https://nix.rupan.dev" ];
+    settings.extra-trusted-public-keys = [
+      "homelab-niks3-1:LXFpoJ6mA2PYYca5dMeXCu+I2Qqt6i8WeOlh5qTUhec="
+    ];
     settings.experimental-features = [
       "nix-command"
       "flakes"
@@ -62,6 +66,23 @@
 
   environment.shells = with pkgs; [ fish ];
   environment.systemPackages = with pkgs; [
+    restic
+    sshfs
+    (pkgs.writeShellApplication {
+      name = "recover-laptop";
+      runtimeInputs = [
+        restic
+        jq
+        rsync
+        coreutils
+        util-linux
+        findutils
+        btrfs-progs
+        gnused
+        gnugrep
+      ];
+      text = builtins.readFile ./recover-laptop.sh;
+    })
     wget
     neovim
     pciutils

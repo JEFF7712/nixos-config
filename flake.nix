@@ -178,6 +178,11 @@
         {
           _module.args.pkgs = pkgs;
 
+          packages.laptop-smoke = import ./checks/laptop-smoke.nix {
+            inherit pkgs;
+            laptop = self.nixosConfigurations.laptop;
+            source = ./home;
+          };
           packages.iris-python = pkgs.iris-python;
 
           devShells = {

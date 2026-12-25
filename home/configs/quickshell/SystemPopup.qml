@@ -13,7 +13,11 @@ InfoPopup {
     // Label of the action waiting for its confirming second click.
     property string armedAction: ""
 
-    onShownChanged: root.armedAction = ""
+    onShownChanged: {
+        root.armedAction = "";
+        if (shown)
+            root.systemService.refreshLab();
+    }
 
     readonly property string hostName: systemService.hostName !== "" ? systemService.hostName : "-"
     readonly property string kernel: systemService.kernel !== "" ? systemService.kernel : "-"
@@ -80,6 +84,37 @@ InfoPopup {
         active: root.shown
     }
 
+    Repeater {
+        model: [["Nix cache", "cache"], ["NAS sync", "sync"], ["Backup", "backup"], ["Deploy", "deploy"]]
+        delegate: InfoRow {
+            required property var modelData
+            label: modelData[0]
+            value: root.systemService.lab[modelData[1]] || (root.systemService.labPending ? "..." : "unknown")
+            barFont: root.barFont
+            themeFg: root.themeFg
+            active: root.shown
+        }
+    }
+    Row {
+        spacing: 16
+        Repeater {
+            model: [["Laptop", "https://grafana.rupan.dev/d/laptop-health"], ["Fleet", "https://grafana.rupan.dev"], ["CI", "https://ci.rupan.dev"]]
+            delegate: Text {
+                required property var modelData
+                text: modelData[0]
+                color: root.themeAccent
+                font.family: root.barFont
+                font.pixelSize: 12
+                height: 26
+                verticalAlignment: Text.AlignVCenter
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Qt.openUrlExternally(parent.modelData[1])
+                }
+            }
+        }
+    }
     Rectangle {
         width: parent.width
         height: 1

@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+import urllib.request
+import xml.etree.ElementTree as ET
+
+
+def read(path: str) -> str:
+    try:
+        return Path(path).read_text().strip()
+    except OSError:
+        return ""
+
+
+def command(*args: str) -> str:
+    try:
+        return subprocess.check_output(
+            args, timeout=4, stderr=subprocess.DEVNULL, text=True
+        ).strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def metrics() -> dict[str, int | float]:
+    values: dict[str, int | float] = {}
+    bat = "/sys/class/power_supply/BAT0/"
+    for key in (
+        "capacity",
+        "cycle_count",
+        "charge_full",
+        "charge_full_design",
+        "current_now",
+        "voltage_now",
+    ):
+        raw = read(bat + key)
+        if raw.isdigit():
+            values[key] = int(raw)
+    if values.get("charge_full_design") and "charge_full" in values:
+        values["health"] = round(
+            100 * values["charge_full"] / values["charge_full_design"], 2
+        )
+    if "current_now" in values and "voltage_now" in values:
+        values["watts"] = round(values["current_now"] * values["voltage_now"] / 1e12, 2)
+    for zone in Path("/sys/class/thermal").glob("thermal_zone*"):
+        if read(str(zone / "type")) == "x86_pkg_temp":
+            temp = read(str(zone / "temp"))
+            if temp.isdigit():
+                values["cpu_c"] = int(temp) / 1000
+    for key, path in (
+        ("cpu_khz", "/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq"),
+        (
+            "throttles",
+            "/sys/devices/system/cpu/cpu0/thermal_throttle/package_throttle_count",
+        ),
+        ("gpu_ms", "/sys/bus/pci/devices/0000:01:00.0/power/runtime_active_time"),
+    ):
+        raw = read(path)
+        if raw.isdigit():
+            values[key] = int(raw)
+    for line in read("/proc/vmstat").splitlines():
+        if line.startswith("oom_kill "):
+            values["oom"] = int(line.split()[1])
+    pressure = read("/proc/pressure/memory").split()
+    if pressure:
+        values["psi"] = float(pressure[1].split("=")[1])
+    fs = os.statvfs("/nix/store")
+    values["free_gib"] = round(fs.f_bavail * fs.f_frsize / 2**30, 2)
+    gen = Path("/nix/var/nix/profiles/system")
+    if gen.is_symlink():
+        name = gen.readlink().name.split("-")
+        if len(name) > 1 and name[1].isdigit():
+            values["generation"] = int(name[1])
+    return values
+
+
+def panel() -> dict[str, str]:
+    result = {
+        "cache": "unreachable",
+        "backup": "unknown",
+        "sync": "unknown",
+        "deploy": "unknown",
+    }
+    try:
+        with urllib.request.urlopen(
+            "https://nix.rupan.dev/nix-cache-info", timeout=2
+        ) as response:
+            if b"StoreDir: /nix/store" in response.read(1024):
+                result["cache"] = "online"
+    except OSError:
+        pass
+    stamp = Path("/var/lib/laptop-health/backup")
+    if stamp.is_file():
+        result["backup"] = (
+            f"{max(0, int(time.time() - stamp.stat().st_mtime)) // 3600}h ago"
+        )
+    if Path("/var/lib/nixos-deploy/paused").exists():
+        result["deploy"] = "paused"
+    else:
+        remote = command(
+            "git",
+            "-C",
+            str(Path.home() / "nixos"),
+            "ls-remote",
+            "origin",
+            "refs/heads/deploy/laptop",
+        )
+        local = read("/etc/laptop-revision")
+        if remote and local:
+            result["deploy"] = "current" if remote.split()[0] == local else "differs"
+        elif remote:
+            result["deploy"] = "target " + remote[:8]
+    try:
+        xml = ET.parse(Path.home() / ".config/syncthing/config.xml")
+        key = xml.findtext("gui/apikey")
+        if key:
+            req = urllib.request.Request(
+                "http://127.0.0.1:8384/rest/system/connections",
+                headers={"X-API-Key": key},
+            )
+            with urllib.request.urlopen(req, timeout=2) as response:
+                peers = json.load(response)["connections"]
+            ids = [
+                d.get("id") for d in xml.findall("device") if d.get("name") == "nas-01"
+            ]
+            if ids:
+                result["sync"] = (
+                    "connected" if peers.get(ids[0], {}).get("connected") else "offline"
+                )
+    except (OSError, ValueError, KeyError, ET.ParseError):
+        pass
+    fields = []
+    for key, good, bad in (
+        ("sync", "connected", "offline"),
+        ("deploy", "current", "differs"),
+    ):
+        if result[key] in (good, bad):
+            fields.append(f"{key}={int(result[key] == good)}")
+    if fields:
+        command("logger", "-t", "laptop-health", "laptop_sample " + " ".join(fields))
+    return result
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["panel"]:
+        print(json.dumps(panel()))
+    else:
+        print("laptop_sample", *(f"{k}={v}" for k, v in metrics().items()))

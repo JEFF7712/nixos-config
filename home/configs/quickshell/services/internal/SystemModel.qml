@@ -8,6 +8,25 @@ Scope {
 
     property bool detailedMonitoring: false
 
+    property var lab: ({})
+    readonly property bool labPending: probe.running
+    function refreshLab(): void {
+        if (!probe.running) {
+            lab = {};
+            probe.running = true;
+        }
+    }
+    Process {
+        id: probe
+        command: ["laptop-health", "panel"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (text.trim())
+                    root.lab = JSON.parse(text);
+            }
+        }
+    }
+
     property bool _available: false
     property int _cpuPercent: 0
     property real _ramUsedGiB: 0
