@@ -10,7 +10,35 @@ folders=(documents Documents projects code school businesses research homelab ob
 for folder in "${folders[@]}"; do
   [[ -d $source_root/$folder && ! -L $source_root/$folder ]] || exit 1
 done
-restic snapshots --host laptop-nixos "$snapshot"
+restic snapshots --json --host laptop-nixos "$snapshot" |
+  jq -e --arg id "$snapshot" 'length == 1 and .[0].hostname == "laptop-nixos" and (.[0].id | startswith($id))' >/dev/null
+if [[ ${3:-} == --provision ]]; then
+  disk=/dev/nvme0n1
+  [[ -b $disk && ! -e /dev/mapper/cryptroot && ! -e /tmp/disk.key && ! -L /tmp/disk.key ]]
+  ! mountpoint -q /mnt || exit 1
+  devices=$(lsblk -nrpo NAME "$disk")
+  signatures=$(wipefs --noheadings --output TYPE "$disk")
+  serial=$(lsblk -ndo SERIAL "$disk")
+  [[ $devices == "$disk" && -z $signatures && -n $serial ]]
+  printf 'Type the serial of the blank replacement disk to format %s (%s): ' "$disk" "$serial"
+  read -r answer
+  [[ $answer == "$serial" ]]
+  build=path:/etc/nixos-config-source#nixosConfigurations.laptop.config.system.build
+  format=$(nix build --no-link --print-out-paths "$build.formatScript")
+  mounts=$(nix build --no-link --print-out-paths "$build.mountScript")
+  read -rs -p 'New LUKS passphrase: ' pass
+  read -rs -p 'Repeat passphrase: ' repeat
+  [[ -n $pass && $pass == "$repeat" ]]
+  (set -C; printf %s "$pass" > /tmp/disk.key)
+  unset pass repeat
+  trap 'unlink /tmp/disk.key' EXIT
+  "$format"
+  "$mounts"
+  unlink /tmp/disk.key
+  trap - EXIT
+elif [[ $# != 2 ]]; then
+  exit 2
+fi
 for mount in /mnt /mnt/home /mnt/persist /mnt/nix /mnt/boot /mnt/.swap; do
   mountpoint -q "$mount" || { printf 'Missing mount %s\n' "$mount" >&2; exit 1; }
 done

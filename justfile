@@ -277,7 +277,9 @@ switch host="laptop":
       echo "cascade-guard error (rc=$rc); proceeding without it." >&2
     fi
   fi
+  started=$SECONDS
   sudo "$(readlink -f "$(command -v nh)")" os switch -R "{{ justfile_directory() }}" -H '{{host}}' -- --max-jobs "$max_jobs" --cores "$build_cores"
+  logger -t laptop-health "laptop_sample switch_seconds=$((SECONDS - started))" || true
 
 # Deliver the current branch to protected main: preflight, checks, push,
 # PR, wait for Woodpecker green, merge, sync, delete the branch. See docs/deployment.md.

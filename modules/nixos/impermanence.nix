@@ -133,6 +133,7 @@ in
           }
           "/var/lib/systemd"
           "/var/lib/sbctl"
+          "/var/lib/laptop-health"
           {
             directory = "/etc/NetworkManager/system-connections";
             mode = "0700";
