@@ -36,7 +36,7 @@ let
         {
           theme = {
             name = "Folio";
-            src = ../../home/configs/spicetify/Folio;
+            src = "${../../home/configs/spicetify/Folio}";
           };
         }
         # CDN themes: set `assets` + `rewrite` (URL prefix to strip) + optional `patch`.
