@@ -152,13 +152,25 @@
               scipy
               plotly
             ];
+          # Pandas 3 exposes extension strings and read-only views. Write only to the LH5 node.
+          shellMdtraj = pkgs.python3Packages.mdtraj.overridePythonAttrs (old: {
+            postPatch = (old.postPatch or "") + ''
+              substituteInPlace mdtraj/formats/lh5.py \
+                --replace-fail 'top.name.values' 'top.name.to_numpy(dtype="S4")' \
+                --replace-fail 'top.resName.values' 'top.resName.to_numpy(dtype="S4")' \
+                --replace-fail 'node = self._get_node(where="/", name=key)[:] = val[:]' 'node = self._get_node(where="/", name=key)'
+              # netCDF4 rejects slices extending beyond the last partial chunk.
+              substituteInPlace mdtraj/formats/netcdf.py \
+                --replace-fail 'self._frame_index + min(n_frames, total_n_frames)' 'min(self._frame_index + n_frames, total_n_frames)'
+            '';
+          });
           pythonEnv = pkgs.python3.withPackages pythonPackages;
           cbeEnv = pkgs.python3.withPackages (
             ps:
             pythonPackages ps
             ++ [
               ps.openmm
-              ps.mdtraj
+              shellMdtraj
             ]
           );
           mlEnv = pkgs.python3.withPackages (
@@ -169,7 +181,7 @@
               torch
               torch-geometric
               openmm
-              mdtraj
+              shellMdtraj
               jupyterlab
               virtualenv
             ])
