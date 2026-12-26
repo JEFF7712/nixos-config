@@ -152,6 +152,43 @@
   streamcontroller.enable = true;
   cli-toys.enable = true;
   cli-tools.enable = true;
+  systemd.user.services.laptop-cache-audit = {
+    Unit = {
+      Description = "Measure realized project dependency coverage";
+      ConditionACPower = true;
+    };
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.python3}/bin/python3 ${../scripts/laptop-cache-audit} --record";
+      TimeoutStartSec = "5min";
+      Nice = 15;
+    };
+  };
+  systemd.user.timers.laptop-cache-audit = {
+    Timer = {
+      OnCalendar = "Sat *-*-* 14:00:00";
+      RandomizedDelaySec = "15m";
+      Persistent = true;
+    };
+    Install.WantedBy = [ "timers.target" ];
+  };
+  systemd.user.services.laptop-lab-watch = {
+    Unit.Description = "Notify on homelab and laptop deployment failures";
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.python3}/bin/python3 ${../scripts/laptop-health} watch";
+      TimeoutStartSec = "45s";
+    };
+  };
+  systemd.user.timers.laptop-lab-watch = {
+    Timer = {
+      OnStartupSec = "3m";
+      OnUnitActiveSec = "10m";
+      RandomizedDelaySec = "1m";
+    };
+    Install.WantedBy = [ "timers.target" ];
+  };
+
   ai-tools.enable = true;
   agentConfig.enable = true;
   vicinae.enable = true;

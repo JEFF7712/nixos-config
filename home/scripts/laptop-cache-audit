@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+import argparse
+import concurrent.futures
+import http.client
+import json
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+connections = threading.local()
+
+
+def probe(path: str) -> int:
+    for _ in range(2):
+        if not hasattr(connections, "http"):
+            connections.http = http.client.HTTPSConnection("nix.rupan.dev", timeout=5)
+        conn = connections.http
+        try:
+            conn.request("HEAD", "/" + Path(path).name[:32] + ".narinfo")
+            response = conn.getresponse()
+            response.read()
+            return response.status
+        except (OSError, http.client.HTTPException):
+            conn.close()
+    return 0
+
+
+def inventory(projects: list[Path]) -> tuple[dict, dict]:
+    paths = {}
+    groups = {}
+    for project in projects:
+        profiles = [
+            p
+            for p in (project / ".direnv").glob("flake-profile-*")
+            if p.is_symlink() and p.exists()
+        ]
+        if not profiles:
+            continue
+        root = max(profiles, key=lambda p: p.lstat().st_mtime).resolve()
+        if root.parent != Path("/nix/store"):
+            continue
+        closure = json.loads(
+            subprocess.check_output(
+                ["nix", "path-info", "--json", "--json-format", "1", "-r", str(root)]
+            )
+        )
+        closure.pop(str(root), None)
+        groups[project.name] = set(closure)
+        paths.update(closure)
+    if not paths:
+        raise SystemExit("No realized direnv profiles found")
+    return paths, groups
+
+
+def report(paths: dict, groups: dict, results: dict) -> dict:
+    def summary(keys):
+        hits = {k for k in keys if results[k] == 200}
+        return {
+            "paths": len(keys),
+            "hits": len(hits),
+            "unknown": sum(results[k] not in (200, 404) for k in keys),
+            "bytes": sum(paths[k]["narSize"] for k in keys),
+            "cached_bytes": sum(paths[k]["narSize"] for k in hits),
+        }
+
+    missing = []
+    for path, info in paths.items():
+        if results[path] != 404:
+            continue
+        missing.append(
+            {
+                "path": path,
+                "size": info["narSize"],
+                "public": any(
+                    sig.startswith("cache.nixos.org-1:")
+                    for sig in info.get("signatures", [])
+                ),
+                "projects": sorted(k for k, v in groups.items() if path in v),
+            }
+        )
+    return {
+        "summary": summary(paths),
+        "projects": {k: summary(v) for k, v in groups.items()},
+        "missing": sorted(missing, key=lambda p: -p["size"]),
+    }
+
+
+def plan(paths: dict, data: dict, budget: int = 5 << 30) -> list[str]:
+    selected: set[str] = set()
+    roots = []
+    for item in data["missing"]:
+        root = item["path"]
+        if root in selected or not item["public"] or item["size"] < (8 << 20):
+            continue
+        pending = [root]
+        added = set()
+        while pending:
+            path = pending.pop()
+            if path in added or path in selected:
+                continue
+            info = paths[path]
+            if not any(
+                s.startswith("cache.nixos.org-1:") for s in info.get("signatures", [])
+            ):
+                break
+            added.add(path)
+            pending.extend(info["references"])
+        else:
+            cost = sum(paths[p]["narSize"] for p in added)
+            if cost <= budget:
+                selected.update(added)
+                roots.append(root)
+                budget -= cost
+                if len(roots) == 32:
+                    break
+    return roots
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--plan",
+        action="store_true",
+        help="List public roots within 5 GiB, including references",
+    )
+    parser.add_argument(
+        "--record", action="store_true", help="Log coverage totals without paths"
+    )
+    parser.add_argument("projects", type=Path, nargs="*")
+    args = parser.parse_args()
+    home = Path.home()
+    projects = args.projects or [
+        home / "homelab",
+        home / "projects/job",
+        home / "projects/infra-verify",
+        home / "businesses/pod-agent",
+        home / "projects/bus-route-display",
+    ]
+    if args.record and probe("/nix/store/" + "0" * 32 + "-probe") not in (200, 404):
+        raise SystemExit("cache unreachable")
+    paths, groups = inventory(projects)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        results = dict(zip(paths, pool.map(probe, paths)))
+    data = report(paths, groups, results)
+    data["timestamp"] = int(time.time())
+    if args.record:
+        summary = data["summary"]
+        if summary["unknown"] or not summary["bytes"]:
+            raise SystemExit("cache coverage unknown")
+        print(
+            "laptop_coverage",
+            f"projects={len(groups)}",
+            f"paths={summary['paths']}",
+            f"bytes_pct={100 * summary['cached_bytes'] / summary['bytes']:.2f}",
+            f"paths_pct={100 * summary['hits'] / summary['paths']:.2f}",
+        )
+    elif args.plan:
+        if data["summary"]["unknown"]:
+            raise SystemExit("Incomplete audit. Retry when the cache is reachable.")
+        print("\n".join(plan(paths, data)))
+    else:
+        print(json.dumps(data))
+
+
+if __name__ == "__main__":
+    main()

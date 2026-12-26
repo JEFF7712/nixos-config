@@ -85,22 +85,23 @@ InfoPopup {
     }
 
     Repeater {
-        model: [["Nix cache", "cache"], ["NAS sync", "sync"], ["Backup", "backup"], ["Deploy", "deploy"]]
+        model: [["Nix cache", "cache"], ["Hits · 24h", "hits"], ["Cache SSD", "space"], ["Nodes", "cluster"], ["Flux", "flux"], ["CI", "ci"], ["Deployments", "failure"], ["NAS", "nas"], ["NAS sync", "sync"], ["Backup", "backup"], ["Off-host", "offhost"], ["Laptop", "deploy"]]
         delegate: InfoRow {
             required property var modelData
             label: modelData[0]
             value: root.systemService.lab[modelData[1]] || (root.systemService.labPending ? "..." : "unknown")
             barFont: root.barFont
-            themeFg: root.themeFg
+            themeFg: value.includes("failed") || value === "offline" || value === "unreachable" ? root.themeUrgent : root.themeFg
             active: root.shown
         }
     }
     Row {
         spacing: 16
         Repeater {
-            model: [["Laptop", "https://grafana.rupan.dev/d/laptop-health"], ["Fleet", "https://grafana.rupan.dev"], ["CI", "https://ci.rupan.dev"]]
+            model: [["Laptop", "https://grafana.rupan.dev/d/laptop-health"], ["Fleet", "https://grafana.rupan.dev"], ["CI", "https://ci.rupan.dev" + (root.systemService.lab.ciPath || "")], ["Failed", "https://ci.rupan.dev" + (root.systemService.lab.failurePath || "")]]
             delegate: Text {
                 required property var modelData
+                visible: modelData[0] !== "Failed" || !!root.systemService.lab.failurePath
                 text: modelData[0]
                 color: root.themeAccent
                 font.family: root.barFont

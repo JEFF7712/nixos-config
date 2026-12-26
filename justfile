@@ -267,7 +267,7 @@ switch host="laptop":
   fi
   started=$SECONDS
   sudo "$(readlink -f "$(command -v nh)")" os switch -R "{{ justfile_directory() }}" -H '{{host}}' -- --max-jobs "$max_jobs" --cores "$build_cores"
-  logger -t laptop-health "laptop_sample switch_seconds=$((SECONDS - started))" || true
+  home/scripts/laptop-health switch "$((SECONDS - started))" | logger -t laptop-health || true
 
 # Deliver the current branch to protected main: preflight, checks, push,
 # PR, wait for Woodpecker green, merge, sync, delete the branch. See docs/deployment.md.
