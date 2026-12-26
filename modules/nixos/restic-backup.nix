@@ -95,7 +95,13 @@ in
     sops.secrets."restic/password" = { };
 
     environment.etc."laptop-revision".text = self.rev or "uncommitted";
+    users.groups.laptop-metrics = { };
+    users.users.laptop-metrics = {
+      isSystemUser = true;
+      group = "laptop-metrics";
+    };
     systemd.tmpfiles.rules = [
+      "d /var/lib/laptop-health/history 0700 laptop-metrics laptop-metrics -"
       "d /var/lib/laptop-health 0755 root root -"
       "f ${home}/documents/.laptop-restore-probe 0644 ${cfg.user} users - laptop-restore-v1"
     ];
@@ -130,10 +136,14 @@ in
       '';
     };
     powerManagement.powerDownCommands = ''
-      cat /sys/class/power_supply/BAT0/capacity > /run/laptop-sleep-charge || true
+      if read -r capacity < /sys/class/power_supply/BAT0/capacity; then
+        echo "$(date +%s) $capacity" > /run/laptop-sleep-charge
+      fi
     '';
     powerManagement.resumeCommands = ''
-      if read -r before < /run/laptop-sleep-charge && read -r after < /sys/class/power_supply/BAT0/capacity; then
+      if read -r started before < /run/laptop-sleep-charge && read -r after < /sys/class/power_supply/BAT0/capacity; then
+        now=$(date +%s)
+        echo "$now $((now-started)) $((before-after))" > /run/laptop-last-sleep
         echo "laptop_sample sleep_drop=$((before - after))"
       fi
     '';
@@ -146,9 +156,38 @@ in
     };
     systemd.services.laptop-health.serviceConfig = {
       Type = "oneshot";
-      DynamicUser = true;
+      User = "laptop-metrics";
+      ProtectSystem = "strict";
+      ReadWritePaths = [ "/var/lib/laptop-health/history" ];
       PrivateNetwork = true;
-      ExecStart = "${pkgs.python3}/bin/python3 ${../../home/scripts/laptop-health}";
+      ExecStart = "${pkgs.python3}/bin/python3 ${../../home/scripts/laptop-health} sample";
+    };
+    systemd.timers.laptop-smart = {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnBootSec = "5m";
+        OnUnitActiveSec = "6h";
+      };
+    };
+    systemd.services.laptop-smart = {
+      serviceConfig = {
+        Type = "oneshot";
+        ProtectHome = true;
+        PrivateNetwork = true;
+        ProtectSystem = "strict";
+        TimeoutStartSec = "30s";
+        DevicePolicy = "closed";
+        DeviceAllow = [ "/dev/nvme0 r" ];
+      };
+      script = ''
+        status=0
+        data=$(${pkgs.smartmontools}/bin/smartctl -Aj /dev/nvme0) || status=$?
+        if ((status & 7)); then
+          echo "laptop_smart unavailable=1"
+          exit 1
+        fi
+        ${pkgs.python3}/bin/python3 ${../../home/scripts/laptop-health} smart <<<"$data"
+      '';
     };
     services.restic.backups.homelab = {
       initialize = true;

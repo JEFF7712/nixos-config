@@ -411,6 +411,8 @@
   # Homelab binary cache on nas-01 (niks3), through its read-only TLS front.
   # Signatures are enforced (no extra-trusted-substituters bypass); the key
   # below must match the live server key configured in the homelab repo.
+  # Distinguish lookups behind the shared NetBird gateway.
+  nix.settings.user-agent-suffix = "mobile";
   nix.settings.extra-substituters = [
     "https://nix.rupan.dev"
     "https://vicinae.cachix.org"
