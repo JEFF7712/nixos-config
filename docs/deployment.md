@@ -55,7 +55,7 @@ Manual fallback (no `tea`, or a PR needing a human in the UI):
 1. Start from current main: `git checkout main && git pull --ff-only && git checkout -b <type>/<short-name>` (`feat/`, `fix/`, `chore/`, `style/`, matching existing history). Keep local `main` clean and tracking `origin/main`.
 2. Edit, then validate: `just check-changed` (or `just check-changed origin/main` once the branch has commits), escalating to `just quick` / `just check` per `AGENT_MAP.md`. Stage specific files only, never `git add .`.
 3. Push the branch: `git push -u origin <type>/<short-name>`. Pushing alone publishes nothing (see below).
-4. Open a pull request in Forgejo (`https://git.internal/JEFF7712/nixos-config`), from the branch into `main`. Woodpecker validates every push and PR; GitHub checks are mirror-only.
+4. Open a pull request in Forgejo (`https://git.internal/JEFF7712/nixos-config`), from the branch into `main`. Wait for Woodpecker’s `application-validation` on the PR. A green `nixos-branch-hygiene` on the push only covers source and lockfile checks.
 5. After green validation, merge via the Forgejo UI. Agents: ad-hoc pushes, PRs, and merges outside `just ship` need user confirmation first; local commits do not.
 6. Sync back: `git checkout main && git pull --ff-only`, optionally deleting the feature branch locally and remotely.
 
@@ -63,5 +63,7 @@ Merging to `main` does not switch the running system. Either wait for comin to f
 
 ## CI and publication
 
-- Forgejo `JEFF7712/nixos-config` is source authority. Server-owned Woodpecker validation checks every push and PR in a retained local image. GitHub `check.yml` supplies optional mirror checks on disposable runners and has no artifact publishing authority.
+- Forgejo `JEFF7712/nixos-config` is source authority. Woodpecker runs server-owned checks in retained local images. GitHub `check.yml` supplies optional mirror checks on disposable runners and has no artifact publishing authority.
+- PRs targeting `main` run source, lockfile and formatting checks. Woodpecker skips flake evaluation only when it reports 1 to 29 paths and all are Markdown at the root or under `docs/`, QML/JS/KDL/CSS under `home/configs/`, QML/JS under `tests/quickshell/`, or Bash checks ending in `.bash` under `checks/`. Unknown or missing paths get full validation. Main pushes and manual runs always run the full flake check.
+- Run `just check-changed` locally for the affected tests. Woodpecker does not run the local shell and Quickshell suites. The daily `homelab_nixos_pr_*` metrics summarize completed PR validations in the latest 50 pipelines. Same-head recoveries flag possible flakes for investigation.
 - The protected `nixos-publish` operation in Forgejo `JEFF7712/homelab` resolves and verifies this repository's main tip, then builds and publishes laptop and installer ISO artifacts to local niks3. It is manually triggered from successful validation of current homelab main; pushing this repository alone publishes nothing. No host activation or USB flashing is part of publication.
