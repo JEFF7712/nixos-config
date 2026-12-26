@@ -8,8 +8,10 @@ in the laptop and homelab repositories.
 ## Cache
 
 The lookup hit rate counts HTTP 200 responses among 200 and 404 narinfo GETs
-from the two reserved laptop IPs. Local store hits and client metadata cache
-hits never reach nginx. VPN and other source addresses are outside the sample.
+from the reserved laptop IPs or the shared NetBird gateway with the mobile
+suffix. Nix sends this generic User-Agent suffix to all HTTP destinations.
+It is a measurement hint only. Local store hits and client metadata cache
+hits never reach nginx.
 
 The weekly AC-powered laptop-cache-audit measures a different quantity.
 It probes the latest realized direnv profiles using HEAD, de-duplicates store
