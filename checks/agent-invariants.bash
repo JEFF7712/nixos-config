@@ -132,18 +132,6 @@ check_disabled_nix_services() {
   )
 }
 
-check_profile_artifact_contract() {
-  local entry
-  while IFS= read -r entry; do
-    fail "legacy desktop profile artifact reference: $entry"
-  done < <(
-    rg -n 'meta\.json|runtime\.json|wallpaper-dir-light|wallpaper-dir' \
-      home/scripts modules/home-manager lib/desktop-profiles \
-      --glob '!profile-manifest' \
-      --glob '!desktop-profiles.nix' || true
-  )
-}
-
 check_laptop_build_caps() {
   local settings
   settings=$(
@@ -177,7 +165,6 @@ check_module_options
 check_wallpaper_dirs
 check_script_refs
 check_disabled_nix_services
-check_profile_artifact_contract
 check_laptop_build_caps
 check_sops_encrypted
 

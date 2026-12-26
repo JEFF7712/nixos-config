@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 # Sourced by checks/profile-transition.bash; shares its globals.
-mkdir -p "$profiles" "$bin_dir" "$persistent_pid_dir"
+mkdir -p "$profiles" "$bin_dir"
 
-for utility in awk bash basename cat chmod cp cut date dirname env find flock grep head install ln mkdir \
+for utility in awk bash basename cat chmod cp cut date dirname env find flock grep head install jq ln mkdir \
   mktemp mv paste python3 readlink realpath rm rmdir sed seq sha256sum shuf sleep sort stat tail tar touch tr xargs; do
   utility_path=$(command -v "$utility")
   ln -s "$utility_path" "$bin_dir/$utility"
@@ -115,7 +115,7 @@ printf 'light\n' > "$profiles/variant-new"
 ln -s "$profiles/old/niri-overrides.kdl" "$profiles/active-niri-overrides.kdl"
 printf 'quickshell\n' > "$notification_state"
 
-for command in systemctl niri quickshell gsettings notify-send busctl awww mpvpaper tmux kitty magick matugen; do
+for command in pkill gsettings notify-send mpvpaper tmux kitty magick; do
   cat > "$bin_dir/$command" <<'EOF'
 #!/usr/bin/env bash
 printf '%s %s\n' "$(basename "$0")" "$*" >> "$COMMAND_LOG"
@@ -123,9 +123,6 @@ if [ "$(basename "$0")" = gsettings ] && [ -n "${PROFILE_TRANSITION_GSETTINGS_ER
   printf 'gsettings: schema unavailable\nfull diagnostic line\n' >&2
   exit 1
 fi
-case "$(basename "$0") $*" in
-  "systemctl --user is-active"*) printf 'active\n' ;;
-esac
 EOF
 done
 
@@ -153,10 +150,10 @@ cat > "$bin_dir/systemctl" <<'EOF'
 printf 'systemctl %s\n' "$*" >> "$COMMAND_LOG"
 case " $* " in
   *" stop quickshell-bar.service "*)
-    if [ -n "${PKILL_COUNT_FILE:-}" ]; then
-      count=$(cat "$PKILL_COUNT_FILE" 2>/dev/null || echo 0)
+    if [ -n "${STOP_COUNT_FILE:-}" ]; then
+      count=$(cat "$STOP_COUNT_FILE" 2>/dev/null || echo 0)
       count=$((count + 1))
-      printf '%s\n' "$count" > "$PKILL_COUNT_FILE"
+      printf '%s\n' "$count" > "$STOP_COUNT_FILE"
     fi
     if ! { [ -n "${IGNORE_FIRST_BAR_STOP:-}" ] && [ "${count:-0}" -eq 1 ]; }; then
       printf 'stopped\n' > "$BAR_STATE"
@@ -197,62 +194,6 @@ case " $* " in
 esac
 EOF
 
-cat > "$bin_dir/pkill" <<'EOF'
-#!/usr/bin/env bash
-printf 'pkill %s\n' "$*" >> "$COMMAND_LOG"
-if [ -n "${PKILL_COUNT_FILE:-}" ]; then
-  count=$(cat "$PKILL_COUNT_FILE" 2>/dev/null || echo 0)
-  count=$((count + 1))
-  printf '%s\n' "$count" > "$PKILL_COUNT_FILE"
-fi
-case " $* " in
-  *" quickshell"*"quickshell/shell.qml"*)
-    if ! { [ -n "${IGNORE_FIRST_BAR_STOP:-}" ] && [ "${count:-0}" -eq 1 ]; }; then
-      printf 'stopped\n' > "$BAR_STATE"
-      [ "$(cat "$NOTIFICATION_STATE")" != quickshell ] || printf 'none\n' > "$NOTIFICATION_STATE"
-    fi
-    ;;
-esac
-EOF
-
-cat > "$bin_dir/quickshell" <<'EOF'
-#!/usr/bin/env bash
-active=$(cat "$XDG_CONFIG_HOME/desktop-profiles/active")
-active_variant=$(cat "$XDG_CONFIG_HOME/desktop-profiles/active-variant" 2>/dev/null || echo dark)
-theme_profile=$(cat "$XDG_CONFIG_HOME/desktop-profiles/transition-target" 2>/dev/null || true)
-[ -n "$theme_profile" ] || theme_profile=$active
-theme_variant=$(cat "$XDG_CONFIG_HOME/desktop-profiles/transition-variant" 2>/dev/null || true)
-[ -n "$theme_variant" ] || theme_variant=$active_variant
-selected=$("$PROFILE_THEME_SELECTOR")
-printf 'quickshell %s active=%s active_variant=%s theme=%s theme_variant=%s selected=%s env_target=%s env_variant=%s\n' \
-  "$*" "$active" "$active_variant" "$theme_profile" "$theme_variant" "$selected" \
-  "${DESKTOP_PROFILE_TRANSITION_TARGET-}" "${DESKTOP_PROFILE_TRANSITION_VARIANT-}" >> "$COMMAND_LOG"
-if [ -n "${START_COUNT_FILE:-}" ]; then
-  count=$(cat "$START_COUNT_FILE" 2>/dev/null || echo 0)
-  printf '%s\n' "$((count + 1))" > "$START_COUNT_FILE"
-fi
-child_file=""
-if [ -n "${PROFILE_TRANSITION_TEST_POST_COMMIT:-}" ] \
-  && [ -n "${FIXTURE_ADAPTER_CHILD_DIR:-}" ]; then
-  mkdir -p "$FIXTURE_ADAPTER_CHILD_DIR"
-  child_file="$FIXTURE_ADAPTER_CHILD_DIR/$$"
-  printf '%s\n' "$*" > "$child_file"
-  trap 'rm -f "$child_file"' EXIT
-  sleep 0.1
-fi
-if [ -z "${FAIL_NOTIFICATION_OWNER:-}" ]; then
-  printf 'quickshell-started\n' > "$BAR_STATE"
-  printf 'quickshell\n' > "$NOTIFICATION_STATE"
-fi
-if [ -n "${PERSISTENT_CHILDREN:-}" ]; then
-  mkdir -p "$PERSISTENT_PID_DIR"
-  pid_file="$PERSISTENT_PID_DIR/quickshell"
-  printf '%s\n' "$$" > "$pid_file"
-  trap 'rm -f "$pid_file"' EXIT
-  sleep 5
-fi
-EOF
-
 cat > "$bin_dir/awww" <<'EOF'
 #!/usr/bin/env bash
 active=$(cat "$XDG_CONFIG_HOME/desktop-profiles/active")
@@ -265,27 +206,6 @@ active=$(cat "$XDG_CONFIG_HOME/desktop-profiles/active")
 printf '%s %s active=%s\n' "$(basename "$0")" "$*" "$active" >> "$COMMAND_LOG"
 EOF
 
-cat > "$bin_dir/pgrep" <<'EOF'
-#!/usr/bin/env bash
-active=$(cat "$XDG_CONFIG_HOME/desktop-profiles/active")
-state=$(cat "$BAR_STATE")
-if [ -n "${FAIL_FIRST_BAR_START:-}" ] && [ "$(cat "$START_COUNT_FILE" 2>/dev/null || echo 0)" = 1 ]; then
-  printf 'pgrep %s active=%s state=%s\n' "$*" "$active" "$state" >> "$COMMAND_LOG"
-  exit 1
-fi
-case " $* :$state" in
-  *" quickshell"*"quickshell/shell.qml"*:quickshell-started)
-    printf 'pgrep %s\n' "$*" >> "$COMMAND_LOG"
-    printf 'verify-quickshell active=%s\n' "$active" >> "$COMMAND_LOG"
-    exit 0
-    ;;
-  *)
-    printf 'pgrep %s active=%s state=%s\n' "$*" "$active" "$state" >> "$COMMAND_LOG"
-    exit 1
-    ;;
-esac
-EOF
-
 cat > "$bin_dir/busctl" <<'EOF'
 #!/usr/bin/env bash
 printf 'busctl %s\n' "$*" >> "$COMMAND_LOG"
@@ -294,12 +214,6 @@ case "$(cat "$NOTIFICATION_STATE")" in
   quickshell) printf 'quickshell notification server\n' ;;
   *) exit 1 ;;
 esac
-EOF
-
-cat > "$bin_dir/jq" <<'EOF'
-#!/usr/bin/env bash
-printf 'jq %s\n' "$*" >> "$COMMAND_LOG"
-exec "$REAL_JQ" "$@"
 EOF
 
 find "$bin_dir" -maxdepth 1 -type f -exec chmod +x {} +

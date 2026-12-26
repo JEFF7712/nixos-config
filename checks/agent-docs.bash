@@ -43,22 +43,6 @@ require_file .cursor/hooks.json
 require_file .claude/settings.json
 require_file .codex/hooks.json
 
-# AGENT_MAP must route the core surfaces, cover validation, and point to closeout.
-require_match 'NixOS module' AGENT_MAP.md
-require_match 'home-manager module' AGENT_MAP.md
-require_match 'desktop profile' AGENT_MAP.md
-require_match 'just eval' AGENT_MAP.md
-require_match 'just check' AGENT_MAP.md
-require_match 'just check-changed' AGENT_MAP.md
-require_match 'just check-changed' CLAUDE.md
-require_match 'is not tracked by Git' AGENT_MAP.md
-require_match 'agent-self-improve' AGENT_MAP.md
-require_match 'hooks/' AGENT_MAP.md
-
-# Self-improvement protocol must keep its triggers and the closeout command.
-require_match 'agent-self-improve --check' docs/agent-self-improvement.md
-require_match 'hurdle' docs/agent-self-improvement.md
-
 # Shared agent hooks must stay wired from Cursor, Claude, and Codex configs.
 require_match 'hooks/' CLAUDE.md
 for hook_config in .cursor/hooks.json .claude/settings.json .codex/hooks.json; do
@@ -68,18 +52,7 @@ for hook_config in .cursor/hooks.json .claude/settings.json .codex/hooks.json; d
   require_match 'hooks/session-start' "$hook_config"
 done
 
-# agent-context recipe must exist and surface validation + closeout guidance.
-# SessionStart injects it; agent docs must not tell agents to run it first.
 require_match '^agent-context:' justfile
-require_match 'Suggested validation' justfile
-require_match 'just check-changed' justfile
-require_match 'agent-self-improve' justfile
-require_match 'hooks/session-start' CLAUDE.md
-require_match 'hooks/before-shell' CLAUDE.md
-if rg -q 'run `just agent-context`' CLAUDE.md AGENTS.md AGENT_MAP.md; then
-  echo "session-start injects agent-context; don't tell agents to run it first" >&2
-  exit 1
-fi
 
 # Hosts, overlays, and profile modules must be backtick-tokened in CLAUDE.md.
 

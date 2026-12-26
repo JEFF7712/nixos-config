@@ -105,23 +105,11 @@ check-changed-test:
 diff-check base="HEAD":
   bash checks/run-whitespace-check.bash '{{base}}'
 
-check:
-  just check-agent-docs
-  just check-agent-workflows
-  just impermanence-check
-  just plymouth-theme-check
-  just check-local-bin
-  just check-flake-update
-  just network-check
-  just get-config-check
-  just fmt-check
-  just shell-check
-  just lid-close-check
-  just wallpaper-script-check
-  just qml-lint
-  just quickshell-test
-  just flake-check
-  just diff-check
+[parallel]
+check: _source-checks wallpaper-script-check quickshell-test flake-check
+
+[private]
+_source-checks: check-agent-docs check-agent-workflows impermanence-check plymouth-theme-check check-local-bin check-flake-update network-check get-config-check fmt-check shell-check lid-close-check qml-lint diff-check
 
 # Laptop eval (~50s, never eval-cached) only when changes can affect eval;
 # QUICK_FORCE_EVAL=1 forces it. Run once per batch of edits.

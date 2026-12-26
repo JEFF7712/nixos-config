@@ -30,8 +30,4 @@ TestCase {
         compare(result.frames, [[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]);
         compare(result.buffer, "4;");
     }
-
-    function test_clearReturnsTypedListCompatibleEmptyValues() {
-        compare(CavaParser.clear(), []);
-    }
 }

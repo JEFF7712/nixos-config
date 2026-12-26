@@ -289,6 +289,8 @@
               echo "${toString res.count} profiles ok: ${builtins.concatStringsSep " " res.names}" > $out
             '';
           treefmt = {
+            # Both CI workflows and just check already run nix fmt explicitly.
+            flakeCheck = false;
             projectRootFile = "flake.nix";
             programs.nixfmt.enable = true;
             programs.statix.enable = true;

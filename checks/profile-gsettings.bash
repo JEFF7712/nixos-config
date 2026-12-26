@@ -5,8 +5,8 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 IFS=$'\t' read -r package_path package_drv < <(
   nix eval --json "$repo_root#nixosConfigurations.laptop.config.home-manager.users.rupan.home.packages" \
-    --apply 'packages: builtins.map (package: [ (package.name or "") package.outPath package.drvPath ]) packages' \
-    | jq -r '.[] | select(.[0] == "desktop-profile-gsettings") | [.[1], .[2]] | @tsv'
+    --apply 'packages: builtins.map (package: [ package.outPath package.drvPath ]) (builtins.filter (p: p.name or "" == "desktop-profile-gsettings") packages)' \
+    | jq -r '.[] | @tsv'
 )
 
 if [ -z "$package_path" ]; then

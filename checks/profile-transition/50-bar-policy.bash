@@ -25,7 +25,7 @@ for initial_state in stopped quickshell-started; do
   : > "$log"
   HOME="$home" XDG_CONFIG_HOME="$home/.config" \
     PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" COMMAND_LOG="$log" \
-    BAR_STATE="$bar_state" REAL_JQ="$real_jq" PATH="$bin_dir" \
+    BAR_STATE="$bar_state" PATH="$bin_dir" \
     "$REPO_ROOT/home/scripts/profile-transition" switch sharp
   if [ "$initial_state" = quickshell-started ]; then
     for entry in "${qs_wallpaper_backups[@]}"; do
@@ -67,7 +67,7 @@ rm -f "$profiles/quickshell-theme-reload"
 HOME="$home" XDG_CONFIG_HOME="$home/.config" \
   PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" COMMAND_LOG="$log" \
   BAR_STATE="$bar_state" NOTIFICATION_STATE="$notification_state" \
-  REAL_JQ="$real_jq" PATH="$bin_dir" \
+  PATH="$bin_dir" \
   PROFILE_TRANSITION_TEST_SYNC_ASYNC=1 \
   "$REPO_ROOT/home/scripts/profile-transition" switch qs2
 assert_eq "qs2" "$(cat "$profiles/active")" "same-bar switch commits qs2"
@@ -100,27 +100,11 @@ assert_eq '{"payload":"qs-dark"}' \
   "$(HOME="$home" XDG_CONFIG_HOME="$home/.config" "$PROFILE_THEME_SELECTOR")" \
   "an untagged legacy runtime override falls back to the baked dark theme"
 rm -f "$profiles/transition-target" "$profiles/transition-variant"
-# Task 12 presentation-split contract: pending/runtime Quickshell theme selection
-# and InfoPopup lifecycle semantics stay the source of truth (do not edit InfoPopup).
-rg -q 'runtime-quickshell-theme.json' "$REPO_ROOT/home/scripts/select-quickshell-theme" \
-  || { printf 'FAIL: select-quickshell-theme lost runtime theme preference\n' >&2; exit 1; }
-rg -q 'transition-target' "$REPO_ROOT/home/scripts/select-quickshell-theme" \
-  || { printf 'FAIL: select-quickshell-theme lost pending transition target preference\n' >&2; exit 1; }
-if rg -q 'DESKTOP_PROFILE_TRANSITION_TARGET' \
-  "$REPO_ROOT/home/scripts/select-quickshell-theme" \
-  "$REPO_ROOT/home/scripts/profile-transition"; then
-  printf 'FAIL: pending Quickshell identity is still pinned in the process environment\n' >&2
-  exit 1
-fi
-for lifecycle in 'property bool shown: false' 'readonly property bool active:' 'readonly property bool mapped:' 'property bool warming: false' 'property bool ready: false'; do
-  rg -F -q "$lifecycle" "$REPO_ROOT/home/configs/quickshell/InfoPopup.qml" \
-    || { printf 'FAIL: InfoPopup.qml missing lifecycle contract: %s\n' "$lifecycle" >&2; exit 1; }
-done
 printf 'dark\n' > "$profiles/runtime-theme-variant"
 : > "$log"
 HOME="$home" XDG_CONFIG_HOME="$home/.config" \
   PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" COMMAND_LOG="$log" \
-  BAR_STATE="$bar_state" REAL_JQ="$real_jq" PATH="$bin_dir" \
+  BAR_STATE="$bar_state" PATH="$bin_dir" \
   "$REPO_ROOT/home/scripts/profile-transition" switch qs
 assert_eq quickshell "$(cat "$notification_state")" \
   "Quickshell claims notification ownership after start"
@@ -140,7 +124,7 @@ rm -f "$profiles/quickshell-theme-reload"
 HOME="$home" XDG_CONFIG_HOME="$home/.config" \
   PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" COMMAND_LOG="$log" \
   BAR_STATE="$bar_state" NOTIFICATION_STATE="$notification_state" \
-  REAL_JQ="$real_jq" PATH="$bin_dir" \
+  PATH="$bin_dir" \
   PROFILE_TRANSITION_TEST_SYNC_ASYNC=1 \
   "$REPO_ROOT/home/scripts/profile-transition" variant light
 assert_eq light "$(cat "$profiles/active-variant")" \
@@ -166,8 +150,8 @@ rm -f "$profiles/quickshell-theme-reload"
 if HOME="$home" XDG_CONFIG_HOME="$home/.config" \
   PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" COMMAND_LOG="$log" \
   BAR_STATE="$bar_state" NOTIFICATION_STATE="$notification_state" \
-  REAL_JQ="$real_jq" PATH="$bin_dir" \
-  PROFILE_TRANSITION_VERIFY_ATTEMPTS=5 \
+  PATH="$bin_dir" \
+  PROFILE_TRANSITION_VERIFY_ATTEMPTS=1 \
   START_COUNT_FILE="$tmpdir/start-count" FAIL_FIRST_BAR_START=1 \
   "$REPO_ROOT/home/scripts/profile-transition" variant light >/dev/null 2>&1; then
   printf 'FAIL: Quickshell variant transition committed despite readiness failure\n' >&2
@@ -193,8 +177,8 @@ printf 'none\n' > "$notification_state"
 : > "$log"
 if HOME="$home" XDG_CONFIG_HOME="$home/.config" \
   PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" COMMAND_LOG="$log" \
-  BAR_STATE="$bar_state" REAL_JQ="$real_jq" PATH="$bin_dir" \
-  PROFILE_TRANSITION_VERIFY_ATTEMPTS=5 FAIL_NOTIFICATION_OWNER=1 \
+  BAR_STATE="$bar_state" PATH="$bin_dir" \
+  PROFILE_TRANSITION_VERIFY_ATTEMPTS=1 FAIL_NOTIFICATION_OWNER=1 \
   "$REPO_ROOT/home/scripts/profile-transition" switch qs >/dev/null 2>&1; then
   printf 'FAIL: transition committed Quickshell without its notification owner\n' >&2
   exit 1

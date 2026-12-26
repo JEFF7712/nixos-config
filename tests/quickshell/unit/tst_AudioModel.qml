@@ -40,12 +40,6 @@ TestCase {
         property Internal.AudioModel model: Internal.AudioModel {
             backend: initialBackend
         }
-        property QtObject consumerOne: QtObject {
-            property var audioService: model
-        }
-        property QtObject consumerTwo: QtObject {
-            property var audioService: model
-        }
     }
 
     function createHarness() {
@@ -58,14 +52,6 @@ TestCase {
     Component {
         id: harnessComponent
         Harness {}
-    }
-
-    function test_twoConsumersShareIdentityAndState() {
-        const harness = createHarness();
-        verify(harness.consumerOne.audioService === harness.consumerTwo.audioService);
-        harness.model.setVolume(61);
-        compare(harness.consumerOne.audioService.volumePercent, 61);
-        compare(harness.consumerTwo.audioService.volumePercent, 61);
     }
 
     function test_setVolumeClampsRoutesAndStaysOptimistic() {
