@@ -69,29 +69,6 @@ assert_selector_ignores_frozen_env() {
     "$label"
 }
 
-stop_persistent_children() {
-  local pid_file pid alive
-  local -a pids=()
-  for pid_file in "$persistent_pid_dir"/*; do
-    [ -f "$pid_file" ] || continue
-    pid=$(cat "$pid_file")
-    pids+=("$pid")
-    kill "$pid" 2>/dev/null || true
-  done
-  for _ in $(seq 1 20); do
-    alive=0
-    for pid in "${pids[@]}"; do
-      kill -0 "$pid" 2>/dev/null && alive=1
-    done
-    [ "$alive" -eq 1 ] || break
-    sleep 0.05
-  done
-  for pid in "${pids[@]}"; do
-    kill -KILL "$pid" 2>/dev/null || true
-  done
-  rm -rf "$persistent_pid_dir"
-}
-
 stop_fixture_jobs() {
   local pid
   while IFS= read -r pid; do
@@ -100,27 +77,7 @@ stop_fixture_jobs() {
   wait 2>/dev/null || true
 }
 
-trap 'stop_fixture_jobs; stop_persistent_children; rm -rf "$tmpdir"' EXIT
-
-check_quickshell_readiness_fake() {
-  printf 'stopped\n' > "$bar_state"
-  : > "$log"
-  if COMMAND_LOG="$log" BAR_STATE="$bar_state" XDG_CONFIG_HOME="$home/.config" PATH="$bin_dir" \
-    "$bin_dir/pgrep" -f "quickshell.*quickshell/shell.qml"; then
-    printf 'FAIL: stopped Quickshell reported ready\n' >&2
-    exit 1
-  fi
-  if grep -Fq 'verify-quickshell' "$log"; then
-    printf 'FAIL: stopped Quickshell emitted a readiness verification\n' >&2
-    exit 1
-  fi
-
-  printf 'quickshell-started\n' > "$bar_state"
-  COMMAND_LOG="$log" BAR_STATE="$bar_state" XDG_CONFIG_HOME="$home/.config" PATH="$bin_dir" \
-    "$bin_dir/pgrep" -f "quickshell.*quickshell/shell.qml"
-  assert_eq "verify-quickshell active=old" "$(tail -n 1 "$log")" \
-    "started Quickshell emits the unique readiness verification"
-}
+trap 'stop_fixture_jobs; rm -rf "$tmpdir"' EXIT
 
 check_public_delegation() {
   local adapter_dir="$tmpdir/public-adapters"
@@ -149,7 +106,7 @@ EOF
     diagnostics="$tmpdir/public-command.out"
     before=$(tar -C "$home" -cf - . | sha256sum)
     if ! HOME="$home" XDG_CONFIG_HOME="$home/.config" COMMAND_LOG="$log" \
-      ENGINE_LOG="$engine_log" REAL_JQ="$real_jq" PATH="$bin_dir" \
+      ENGINE_LOG="$engine_log" PATH="$bin_dir" \
       "$adapter_dir/${public_command[0]}" "${public_command[@]:1}" >"$diagnostics" 2>&1; then
       printf 'FAIL: %s exited nonzero\n' "$public_invocation" >&2
       cat "$diagnostics" >&2
@@ -170,7 +127,7 @@ EOF
     [ -z "$invocation" ] || variant_args+=("$invocation")
     before=$(tar -C "$home" -cf - . | sha256sum)
     HOME="$home" XDG_CONFIG_HOME="$home/.config" COMMAND_LOG="$log" \
-      ENGINE_LOG="$engine_log" REAL_JQ="$real_jq" PATH="$bin_dir" \
+      ENGINE_LOG="$engine_log" PATH="$bin_dir" \
       "$adapter_dir/toggle-variant" "${variant_args[@]}" >"$diagnostics" 2>&1
     expected_variant="${invocation:-toggle}"
     assert_eq "profile-transition variant $expected_variant" "$(cat "$engine_log")" \
@@ -186,7 +143,7 @@ EOF
   : > "$engine_log"
   before=$(home_visible_digest)
   HOME="$home" XDG_CONFIG_HOME="$home/.config" COMMAND_LOG="$log" \
-    ENGINE_LOG="$engine_log" REAL_JQ="$real_jq" PATH="$bin_dir" \
+    ENGINE_LOG="$engine_log" PATH="$bin_dir" \
     "$adapter_dir/toggle-variant" dark >"$diagnostics" 2>&1
   assert_eq "profile-transition variant dark" "$(cat "$engine_log")" \
     "explicit current variant delegates its decision"

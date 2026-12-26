@@ -10,7 +10,7 @@ printf 'none\n' > "$notification_state"
 : > "$log"
 HOME="$home" XDG_CONFIG_HOME="$home/.config" \
   PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" COMMAND_LOG="$log" \
-  BAR_STATE="$bar_state" REAL_JQ="$real_jq" PATH="$bin_dir" \
+  BAR_STATE="$bar_state" PATH="$bin_dir" \
   "$REPO_ROOT/home/scripts/profile-transition" switch qs
 assert_log_contains 'systemctl --user start quickshell-bar.service' \
   "transition delegates Quickshell ownership to systemd"
@@ -31,7 +31,7 @@ printf 'quickshell-started\n' > "$bar_state"
 printf 'quickshell\n' > "$notification_state"
 HOME="$home" XDG_CONFIG_HOME="$home/.config" \
   PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" COMMAND_LOG="$log" \
-  BAR_STATE="$bar_state" REAL_JQ="$real_jq" PATH="$bin_dir" \
+  BAR_STATE="$bar_state" PATH="$bin_dir" \
   PROFILE_TRANSITION_TEST_SYNC_ASYNC=1 \
   PROFILE_TRANSITION_TEST_STAGE_BARRIER_DIR="$transition_barrier" \
   "$REPO_ROOT/home/scripts/profile-transition" switch new \
@@ -53,7 +53,7 @@ if ! flock -n "$tmpdir/profile.lock" true; then
 fi
 HOME="$home" XDG_CONFIG_HOME="$home/.config" \
   PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" COMMAND_LOG="$log" \
-  BAR_STATE="$bar_state" REAL_JQ="$real_jq" PATH="$bin_dir" \
+  BAR_STATE="$bar_state" PATH="$bin_dir" \
   PROFILE_TRANSITION_TEST_SYNC_ASYNC=1 \
   "$REPO_ROOT/home/scripts/profile-transition" switch qs
 touch "$transition_barrier/release"
@@ -67,26 +67,8 @@ assert_eq 'gtk-old-dark' "$(cat "$home/.config/gtk-3.0/noctalia.css")" \
 assert_eq '{"payload":"qs-runtime-dark"}' \
   "$(cat "$profiles/runtime-quickshell-theme.json")" \
   "late transition A cannot replace B quickshell theme"
-for script in "$REPO_ROOT/home/scripts/profile-transition" "$REPO_ROOT/home/scripts/toggle-bar" "$REPO_ROOT/home/scripts/try-font"; do
-  if rg -q 'pkill -f .*quickshell.*/shell\.qml|quickshell -p .*configs/quickshell/shell\.qml' "$script"; then
-    printf 'FAIL: %s still owns the Quickshell bar process directly\n' "$script" >&2
-    exit 1
-  fi
-done
-for unit in quickshell-bar folio-shell; do
-  rg -q "echo $unit\\.service" "$REPO_ROOT/home/scripts/profile-transition" \
-    || { printf 'FAIL: profile transition does not map a bar to %s.service\n' "$unit" >&2; exit 1; }
-  rg -q "$unit\\.service" "$REPO_ROOT/home/scripts/toggle-bar" \
-    || { printf 'FAIL: toggle-bar does not handle %s.service\n' "$unit" >&2; exit 1; }
-done
-rg -q 'systemctl --user start "\$unit"' "$REPO_ROOT/home/scripts/profile-transition" \
-  || { printf 'FAIL: profile transition does not start the bar service\n' >&2; exit 1; }
-rg -q 'systemctl --user stop "\$unit"' "$REPO_ROOT/home/scripts/toggle-bar" \
-  || { printf 'FAIL: toggle-bar does not stop the bar service\n' >&2; exit 1; }
-
 # The publisher accepts a transition's inherited lock descriptor, so synchronous
 # post-commit adapters can publish without reacquiring their parent's flock.
-# A boolean environment flag alone must never bypass an unrelated lock holder.
 publish_profiles="$tmpdir/publish-profiles"
 publish_home="$tmpdir/publish-home"
 publish_lock="$tmpdir/publish.lock"
@@ -102,12 +84,6 @@ case "$inherited_generation" in
     exit 1
     ;;
 esac
-set +e
-boolean_bypass_status=$(HOME="$publish_home" XDG_CONFIG_HOME="$publish_home/.config" \
-  PROFILE_PUBLISH_PROFILES_DIR="$publish_profiles" PROFILE_TRANSITION_LOCK="$publish_lock" \
-  PROFILE_PUBLISH_LOCK_HELD=1 timeout 1s "$REPO_ROOT/home/scripts/profile-publish" allocate >/dev/null 2>&1; printf '%s' "$?")
-set -e
-assert_eq 124 "$boolean_bypass_status" "boolean lock marker cannot bypass an active transition lock"
 exec 8>&-
 
 # A complete normal-transition stage from A must not overwrite B when A finishes

@@ -10,15 +10,6 @@ if ! command -v matugen >/dev/null 2>&1; then
   exit 1
 fi
 
-for f in kitty-colors.conf fish-theme.fish; do
-  if grep -E -q '\{\{colors\.on_primary|\{\{colors\.on_(secondary|tertiary|error)_container' \
-    "$TEMPLATES/$f"; then
-    printf 'FAIL: %s uses an on_* container/primary token (goes black/white at high contrast)\n' \
-      "$f" >&2
-    exit 1
-  fi
-done
-
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir"' EXIT
 

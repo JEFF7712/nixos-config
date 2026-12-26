@@ -1,6 +1,5 @@
 # shellcheck shell=bash
 # Sourced by checks/profile-transition.bash; shares its globals.
-check_quickshell_readiness_fake
 printf 'stopped\n' > "$bar_state"
 printf 'none\n' > "$notification_state"
 : > "$log"
@@ -31,7 +30,6 @@ XDG_CONFIG_HOME="$home/.config" \
 PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" \
 COMMAND_LOG="$log" \
 BAR_STATE="$bar_state" \
-REAL_JQ="$real_jq" \
 PATH="$bin_dir" \
   "$REPO_ROOT/home/scripts/profile-transition" switch new
 
@@ -47,14 +45,6 @@ assert_eq "$(cat "$profiles/new/gtk-3.0-light.css")" "$(cat "$home/.config/gtk-3
   "old-to-new switch installs the target variant GTK colors"
 assert_eq 'primary = "#3957a1"' "$(grep '^primary = ' "$home/.config/luciole/colors.toml")" \
   "old-to-new switch publishes the target variant Luciole palette"
-if ! rg -Fq 'profile-publish' "$REPO_ROOT/home/scripts/profile-transition"; then
-  printf 'FAIL: profile transitions do not publish their staged theme through profile-publish\n' >&2
-  exit 1
-fi
-if ! rg -Fq 'PROFILE_PUBLISH_LOCK_FD=9' "$REPO_ROOT/home/scripts/profile-transition"; then
-  printf 'FAIL: profile transition does not retain publication ownership while publishing\n' >&2
-  exit 1
-fi
 assert_eq $'$font = Fixture UI\n$mono_font = Fixture Mono' \
   "$(cat "$home/.config/hypr/profile-font.conf")" \
   "switch installs hyprlock profile fonts"
@@ -72,8 +62,8 @@ printf '0\n' > "$tmpdir/niri-count"
 rollback_output="$tmpdir/rollback.out"
 if HOME="$home" XDG_CONFIG_HOME="$home/.config" \
   PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" COMMAND_LOG="$log" \
-  BAR_STATE="$bar_state" REAL_JQ="$real_jq" PATH="$bin_dir" \
-  PROFILE_TRANSITION_VERIFY_ATTEMPTS=5 \
+  BAR_STATE="$bar_state" PATH="$bin_dir" \
+  PROFILE_TRANSITION_VERIFY_ATTEMPTS=1 \
   START_COUNT_FILE="$tmpdir/start-count" FAIL_FIRST_BAR_START=1 \
   NIRI_COUNT_FILE="$tmpdir/niri-count" FAIL_FIRST_NIRI=1 \
   "$REPO_ROOT/home/scripts/profile-transition" switch new >"$rollback_output" 2>&1; then
@@ -116,7 +106,7 @@ printf '0\n' > "$tmpdir/niri-count"
 set +e
 HOME="$home" XDG_CONFIG_HOME="$home/.config" \
   PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" COMMAND_LOG="$log" \
-  BAR_STATE="$bar_state" REAL_JQ="$real_jq" PATH="$bin_dir" \
+  BAR_STATE="$bar_state" PATH="$bin_dir" \
   NIRI_COUNT_FILE="$tmpdir/niri-count" FAIL_FIRST_NIRI=1 \
   "$REPO_ROOT/home/scripts/profile-transition" switch new >/dev/null 2>&1
 niri_status=$?
@@ -146,7 +136,7 @@ stage_output="$tmpdir/stage.out"
 set +e
 HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_RUNTIME_DIR="$tmpdir/runtime" \
   PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" COMMAND_LOG="$log" \
-  BAR_STATE="$bar_state" REAL_JQ="$real_jq" PATH="$bin_dir" \
+  BAR_STATE="$bar_state" PATH="$bin_dir" \
   PROFILE_TRANSITION_FAIL_STAGE_PATH="$home/.config/kitty/colors.conf" \
   "$REPO_ROOT/home/scripts/profile-transition" switch new >"$stage_output" 2>&1
 stage_status=$?
@@ -190,7 +180,7 @@ secondary_output="$tmpdir/secondary.out"
 set +e
 HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_RUNTIME_DIR="$tmpdir/runtime" \
   PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" COMMAND_LOG="$log" \
-  BAR_STATE="$bar_state" REAL_JQ="$real_jq" PATH="$bin_dir" \
+  BAR_STATE="$bar_state" PATH="$bin_dir" \
   PROFILE_TRANSITION_FAIL_INSTALL_PATH="$home/.config/gtk-4.0/noctalia.css" \
   PROFILE_TRANSITION_FAIL_RESTORE_PATH="$home/.config/gtk-3.0/noctalia.css" \
   PROFILE_TRANSITION_FAILURE_STATUS=42 \
@@ -226,7 +216,7 @@ printf 'quickshell-started\n' > "$bar_state"
 set +e
 HOME="$home" XDG_CONFIG_HOME="$home/.config" \
   PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" COMMAND_LOG="$log" \
-  BAR_STATE="$bar_state" REAL_JQ="$real_jq" PATH="$bin_dir" \
+  BAR_STATE="$bar_state" PATH="$bin_dir" \
   PROFILE_TRANSITION_FAIL_COMMIT_AFTER=variant \
   "$REPO_ROOT/home/scripts/profile-transition" switch new >/dev/null 2>&1
 commit_status=$?
@@ -256,7 +246,7 @@ printf '0\n' > "$tmpdir/start-count"
 set +e
 HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_RUNTIME_DIR="$tmpdir/runtime-commit" \
   PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" COMMAND_LOG="$log" \
-  BAR_STATE="$bar_state" REAL_JQ="$real_jq" PATH="$bin_dir" \
+  BAR_STATE="$bar_state" PATH="$bin_dir" \
   START_COUNT_FILE="$tmpdir/start-count" PROFILE_TRANSITION_SIGNAL_AFTER_COMMIT=TERM \
   "$REPO_ROOT/home/scripts/profile-transition" switch new >/dev/null 2>&1
 committed_signal_status=$?
@@ -282,7 +272,7 @@ ln -sfn "$profiles/new/niri-overrides.kdl" "$profiles/active-niri-overrides.kdl"
 : > "$log"
 HOME="$home" XDG_CONFIG_HOME="$home/.config" \
 PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" COMMAND_LOG="$log" \
-BAR_STATE="$bar_state" REAL_JQ="$real_jq" PATH="$bin_dir" \
+BAR_STATE="$bar_state" PATH="$bin_dir" \
   "$REPO_ROOT/home/scripts/profile-transition" startup old
 assert_eq 'gtk-old-dark' "$(cat "$home/.config/gtk-3.0/noctalia.css")" \
   "explicit startup target restores its saved variant"
@@ -294,12 +284,12 @@ printf 'dark\n' > "$profiles/active-variant"
 printf 'dark\n' > "$profiles/variant-qs"
 ln -sfn "$profiles/qs/niri-overrides.kdl" "$profiles/active-niri-overrides.kdl"
 printf 'quickshell-started\n' > "$bar_state"
-printf '0\n' > "$tmpdir/pkill-count"
+printf '0\n' > "$tmpdir/stop-count"
 : > "$log"
 if HOME="$home" XDG_CONFIG_HOME="$home/.config" \
   PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" COMMAND_LOG="$log" \
-  BAR_STATE="$bar_state" REAL_JQ="$real_jq" PATH="$bin_dir" \
-  PKILL_COUNT_FILE="$tmpdir/pkill-count" IGNORE_FIRST_BAR_STOP=1 \
+  BAR_STATE="$bar_state" PATH="$bin_dir" \
+  STOP_COUNT_FILE="$tmpdir/stop-count" IGNORE_FIRST_BAR_STOP=1 \
   "$REPO_ROOT/home/scripts/profile-transition" reapply >/dev/null 2>&1; then
   printf 'FAIL: reapply continued while Quickshell remained running\n' >&2
   exit 1

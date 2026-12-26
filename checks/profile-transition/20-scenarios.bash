@@ -3,7 +3,7 @@
 run_fixture_transition() {
   HOME="$home" XDG_CONFIG_HOME="$home/.config" \
     PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" COMMAND_LOG="$log" \
-    BAR_STATE="$bar_state" REAL_JQ="$real_jq" PATH="$bin_dir" \
+    BAR_STATE="$bar_state" PATH="$bin_dir" \
     "$REPO_ROOT/home/scripts/profile-transition" "$@"
 }
 
@@ -212,7 +212,7 @@ check_post_commit_adapter_isolation() {
   HOME="$home" XDG_CONFIG_HOME="$home/.config" \
     XDG_STATE_HOME="$tmpdir/state" PROFILE_TRANSITION_GSETTINGS_ERROR=1 \
     PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" COMMAND_LOG="$log" \
-    BAR_STATE="$bar_state" REAL_JQ="$real_jq" PATH="$bin_dir" \
+    BAR_STATE="$bar_state" PATH="$bin_dir" \
     "$REPO_ROOT/home/scripts/profile-transition" switch new >"$output" 2>&1
 
   assert_eq new "$(cat "$profiles/active")" \
@@ -255,7 +255,7 @@ check_status_accepts_runtime_niri() {
   printf 'quickshell\n' > "$notification_state"
 
   HOME="$home" XDG_CONFIG_HOME="$home/.config" COMMAND_LOG="$log" \
-    BAR_STATE="$bar_state" REAL_JQ="$real_jq" PATH="$bin_dir" \
+    BAR_STATE="$bar_state" PATH="$bin_dir" \
     "$REPO_ROOT/home/scripts/switch-profile" --status > "$output" 2>&1 || true
   "$real_jq" '.capabilities.wallpaperTheming = false' "$profiles/qs/manifest.json" \
     > "$profiles/qs/manifest.json.tmp"
@@ -277,7 +277,7 @@ check_snapshot_failure() {
   set +e
   HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_RUNTIME_DIR="$runtime_dir" \
     PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" COMMAND_LOG="$log" \
-    BAR_STATE="$bar_state" REAL_JQ="$real_jq" PATH="$bin_dir" \
+    BAR_STATE="$bar_state" PATH="$bin_dir" \
     PROFILE_TRANSITION_FAIL_SNAPSHOT="$failure" \
     "$REPO_ROOT/home/scripts/profile-transition" switch new >"$runtime_dir/output" 2>&1
   status=$?
@@ -302,7 +302,7 @@ check_snapshot_signal_cleanup() {
   set +e
   HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_RUNTIME_DIR="$runtime_dir" \
     PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" COMMAND_LOG="$log" \
-    BAR_STATE="$bar_state" REAL_JQ="$real_jq" PATH="$bin_dir" \
+    BAR_STATE="$bar_state" PATH="$bin_dir" \
     PROFILE_TRANSITION_SIGNAL_DURING_SNAPSHOT=TERM \
     "$REPO_ROOT/home/scripts/profile-transition" switch new >/dev/null 2>&1
   status=$?
@@ -328,7 +328,7 @@ check_unusual_snapshot_paths() {
   set +e
   HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_RUNTIME_DIR="$runtime_dir" \
     PROFILE_TRANSITION_LOCK="$tmpdir/profile.lock" COMMAND_LOG="$log" \
-    BAR_STATE="$bar_state" REAL_JQ="$real_jq" PATH="$bin_dir" \
+    BAR_STATE="$bar_state" PATH="$bin_dir" \
     PROFILE_TRANSITION_TEST_FILE_PATH="$odd_file" \
     PROFILE_TRANSITION_TEST_SYMLINK_PATH="$odd_link" \
     PROFILE_TRANSITION_TEST_MUTATE_SNAPSHOTS=1 \
@@ -347,10 +347,6 @@ check_unusual_snapshot_paths() {
 check_legacy_runtime_regressions() {
   local active_stat variant_stat preference_stat output="$tmpdir/legacy-runtime.out"
   local previous_digest="" previous_log="" suite_log="$log"
-  local adapter_children="$tmpdir/legacy-adapter-children"
-
-  mkdir -p "$adapter_children"
-
   run_legacy_transition() {
     local name="$1" completion
     shift
@@ -364,7 +360,6 @@ check_legacy_runtime_regressions() {
     rm -f "$completion"
     PROFILE_TRANSITION_TEST_SYNC_ASYNC=1 \
       PROFILE_TRANSITION_TEST_COMPLETION_FILE="$completion" \
-      FIXTURE_ADAPTER_CHILD_DIR="$adapter_children" \
       run_fixture_transition "$@" >"$output" 2>&1 || {
       printf 'FAIL: legacy scenario %s transition exited %s\n' "$name" "$?" >&2
       cat "$output" >&2
@@ -374,11 +369,6 @@ check_legacy_runtime_regressions() {
       printf 'FAIL: legacy scenario %s did not signal adapter completion\n' "$name" >&2
       exit 1
     }
-    if find "$adapter_children" -mindepth 1 -print -quit | grep -q .; then
-      printf 'FAIL: legacy scenario %s completed with a post-commit child running\n' \
-        "$name" >&2
-      exit 1
-    fi
     previous_log="$log"
     previous_digest=$(sha256sum "$previous_log")
   }

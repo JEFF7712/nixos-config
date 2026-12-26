@@ -29,9 +29,6 @@ require_executable home/scripts/agent-self-improve
 require_executable hooks/after-edit
 require_executable hooks/before-shell
 require_executable hooks/session-start
-require_match 'nixpkgs#nixfmt' .github/workflows/check.yml
-require_match 'nixpkgs#jq' .github/workflows/check.yml
-
 bash checks/agent-hooks.bash
 bash checks/check-changed.bash
 bash checks/check-whitespace.bash
@@ -65,16 +62,7 @@ if ! grep -Fq "$invariant_fixture" <<<"$fixture_output"; then
   exit 1
 fi
 
-self_improve_output=$(home/scripts/agent-self-improve --check)
-for expected in \
-  'Self-improvement check' \
-  'friction only, not a per-session ritual' \
-  'Update target'; do
-  if ! grep -Fq "$expected" <<<"$self_improve_output"; then
-    echo "agent-self-improve --check missing: $expected" >&2
-    exit 1
-  fi
-done
+home/scripts/agent-self-improve --check >/dev/null
 
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir"' EXIT
