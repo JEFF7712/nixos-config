@@ -85,7 +85,7 @@ InfoPopup {
     }
 
     Repeater {
-        model: [["Nix cache", "cache"], ["Hits · 24h", "hits"], ["Cache SSD", "space"], ["Nodes", "cluster"], ["Flux", "flux"], ["CI", "ci"], ["Deployments", "failure"], ["NAS", "nas"], ["NAS sync", "sync"], ["Backup", "backup"], ["Off-host", "offhost"], ["Laptop", "deploy"]]
+        model: [["Network", "network"], ["Checks", "canary"], ["Alerts", "alerts"], ["Nix cache", "cache"], ["Hits · 24h", "hits"], ["Cache SSD", "space"], ["Nodes", "cluster"], ["Flux", "flux"], ["CI", "ci"], ["Deployments", "failure"], ["NAS", "nas"], ["NAS sync", "sync"], ["Backup", "backup"], ["Off-host", "offhost"], ["Laptop", "deploy"]]
         delegate: InfoRow {
             required property var modelData
             label: modelData[0]

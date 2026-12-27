@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import html
 import http.client
 import json
 import os
@@ -54,6 +55,18 @@ def metrics() -> dict[str, int | float]:
             temp = read(str(zone / "temp"))
             if temp.isdigit():
                 values["cpu_c"] = int(temp) / 1000
+        if read(str(zone / "type")) == "SEN4":
+            temp = read(str(zone / "temp"))
+            if temp.isdigit():
+                values["sen4_c"] = int(temp) / 1000
+    for hw in Path("/sys/class/hwmon").glob("hwmon*"):
+        if read(str(hw / "name")) == "asus":
+            rpm = read(str(hw / "fan1_input"))
+            if rpm.isdigit():
+                values["fan_rpm"] = int(rpm)
+    limit = read("/sys/class/powercap/intel-rapl-mmio:0/constraint_0_power_limit_uw")
+    if limit.isdigit():
+        values["pl1_w"] = int(limit) / 1e6
     for key, path in (
         ("cpu_khz", "/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq"),
         (
@@ -177,6 +190,14 @@ def sample(values: dict, state: Path) -> None:
                 ):
                     values["sleep_rate"] = round(drop * 3600 / duration, 2)
         row = dict(values, ts=now)
+        if (
+            rows
+            and "throttles" in row
+            and "throttles" in rows[-1]
+            and 0 < now - rows[-1]["ts"] < 600
+            and row["throttles"] >= rows[-1]["throttles"]
+        ):
+            values["throttle_delta"] = row["throttles"] - rows[-1]["throttles"]
         rows.append(row)
         values.update(compare(rows, row))
         temp = state.with_suffix(".tmp")
@@ -226,7 +247,7 @@ def cluster() -> dict:
 def cache_rate() -> dict:
     rows = query(
         "logs",
-        'sum by (status) (count_over_time({hostname="nas-01"} |= "laptop_cache status=" | logfmt | status=~"200|404" [24h]))',
+        'sum by (status) (count_over_time({hostname="nas-01",unit="nginx.service"} |= "laptop_cache status=" | logfmt status | status=~"200|404" [24h]))',
     )
     counts = {r["metric"]["status"]: int(float(r["value"][1])) for r in rows}
     total = sum(counts.values())
@@ -338,8 +359,52 @@ def remote(tasks) -> dict:
     return result
 
 
+def alertmanager():
+    url = "/api/v1/namespaces/observability/services/http:kube-prometheus-stack-alertmanager:9093/proxy/api/v2/alerts?active=true&silenced=false&inhibited=false"
+    rows = json.loads(command("kubectl", "get", "--raw", url))
+    selected = []
+    for row in rows:
+        labels = row["labels"]
+        severity = labels.get("severity")
+        if (
+            severity not in ("critical", "warning")
+            or row["status"]["state"] != "active"
+        ):
+            continue
+        selected.append(
+            (
+                severity,
+                labels["alertname"],
+                row["fingerprint"],
+                row["annotations"].get("summary", ""),
+            )
+        )
+    selected.sort()
+    return {
+        "incidents": selected,
+        "alerts": f"{len(selected)} active" if selected else "clear",
+    }
+
+
+def local_checks():
+    raw = read(str(Path.home() / ".local/state/laptop-health/canary.json"))
+    if not raw:
+        return {}
+    data = json.loads(raw)
+    if str(data["generation"]) != str(metrics().get("generation")):
+        return {}
+    failed = [k for k, v in data["probes"].items() if v is False]
+    return {
+        "network": data["network"],
+        "canary": "failed " + ", ".join(failed)
+        if failed
+        else ("reboot pending" if data["reboot_pending"] else "ok"),
+    }
+
+
 def watch() -> None:
-    status = remote([ci, flux, cluster])
+    status = remote([ci, flux, cluster, alertmanager, local_checks])
+    incidents = status.get("incidents", [])
     alerts = []
     if status.get("failed"):
         alerts.append(status["flux"])
@@ -349,12 +414,31 @@ def watch() -> None:
         alerts.append(status["failure"])
     stamp = Path.home() / ".local/state/laptop-health/alert"
     stamp.parent.mkdir(parents=True, exist_ok=True)
+    if incidents:
+        names = list(dict.fromkeys(row[1] for row in incidents))
+        alerts.append(
+            ", ".join(names[:3]) + (f" +{len(names) - 3}" if len(names) > 3 else "")
+        )
+        report = stamp.with_name("incidents.txt")
+        report.write_text(
+            "\n".join(f"{sev} {name} {summary}" for sev, name, _, summary in incidents)
+        )
+    if status.get("canary", "").startswith("failed"):
+        alerts.append(status["canary"])
     body = "  ·  ".join(alerts)
-    if body and read(str(stamp)) != body:
+    key = json.dumps([body, [r[2] for r in incidents]])
+    ack = stamp.with_name("acknowledged")
+    if read(str(ack)) == key and time.time() - ack.stat().st_mtime < 21600:
+        return
+    if body and (
+        read(str(stamp)) != key or time.time() - stamp.stat().st_mtime >= 3600
+    ):
         target = (
             "https://ci.rupan.dev" + status["failurePath"]
             if "failurePath" in status
-            else "https://grafana.rupan.dev"
+            else report.as_uri()
+            if incidents
+            else "https://grafana.rupan.dev/d/laptop-health"
         )
         try:
             result = subprocess.run(
@@ -363,9 +447,11 @@ def watch() -> None:
                     "-a",
                     "Homelab",
                     "--action=open=Inspect",
+                    "--action=ack=Acknowledge 6h",
+                    "--action=retry=Recheck laptop",
                     "--expire-time=15000",
                     "Homelab needs attention",
-                    body,
+                    html.escape(body),
                 ],
                 capture_output=True,
                 text=True,
@@ -373,14 +459,24 @@ def watch() -> None:
                 check=False,
             )
         except subprocess.TimeoutExpired:
-            stamp.write_text(body)
+            stamp.write_text(key)
             return
         if result.stdout.strip() == "open":
             subprocess.Popen(["xdg-open", target])
+        elif result.stdout.strip() == "ack":
+            ack.write_text(key)
+        elif result.stdout.strip() == "retry":
+            subprocess.run(
+                ["systemctl", "--user", "start", "--no-block", "laptop-canary.service"],
+                check=False,
+            )
         if result.returncode == 0:
-            stamp.write_text(body)
-    elif not body and all(k in status for k in ("failure", "failed", "nodes_down")):
+            stamp.write_text(key)
+    elif not body and all(
+        k in status for k in ("failure", "failed", "nodes_down", "incidents")
+    ):
         stamp.write_text("")
+        ack.unlink(missing_ok=True)
 
 
 def panel() -> dict[str, str]:
@@ -452,7 +548,11 @@ def panel() -> dict[str, str]:
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["panel"]:
-        print(json.dumps(remote([panel, ci, cluster, cache_rate, flux])))
+        data = remote(
+            [panel, ci, cluster, cache_rate, flux, alertmanager, local_checks]
+        )
+        data.pop("incidents", None)
+        print(json.dumps(data))
     elif sys.argv[1:] == ["watch"]:
         watch()
     else:

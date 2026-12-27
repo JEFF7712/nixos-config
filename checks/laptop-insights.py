@@ -3,13 +3,70 @@ import runpy
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 scripts = Path(__file__).resolve().parents[1] / "home/scripts"
 health = runpy.run_path(str(scripts / "laptop-health"))
 audit = runpy.run_path(str(scripts / "laptop-cache-audit"))
 
 
+ops = runpy.run_path(str(scripts / "laptop-ops"))
+
+
 class Insights(unittest.TestCase):
+    def test_network(self):
+        profile = ops["profile"]
+        for expected, replies in [
+            ("offline", [""]),
+            ("metered", ["default dev wlo1", "yes"]),
+            ("home", ["default dev wlo1", "no", "dev wlo1 src 10.0.20.50"]),
+            (
+                "remote",
+                ["default dev wlo1", "no (guessed)", "dev wt0 src 100.94.191.33"],
+            ),
+            ("away", ["default dev wlo1", "no", "dev wlo1 src 192.168.1.180"]),
+        ]:
+            with patch.dict(profile.__globals__, run=Mock(side_effect=replies)):
+                self.assertEqual(profile(), expected)
+
+    def test_worker(self):
+        self.assertEqual(ops["jobs"]("topology"), ["topology"])
+        for unsafe in ("topology topology", "--impure", "", "topology; shutdown"):
+            with self.assertRaises(ValueError):
+                ops["jobs"](unsafe)
+        available = ops["available"]
+        for locked, ac, cool in (
+            (False, True, True),
+            (True, False, True),
+            (True, True, False),
+            (True, True, True),
+        ):
+            with patch.dict(
+                available.__globals__,
+                run=Mock(return_value=locked),
+                ready=Mock(return_value=ac),
+                cool=Mock(return_value=cool),
+            ):
+                self.assertEqual(available(), locked and ac and cool)
+
+    def test_recurring_lookup(self):
+        path = "/nix/store/" + "a" * 32 + "-tool"
+        info = {
+            "narSize": 10 << 20,
+            "references": [],
+            "signatures": ["cache.nixos.org-1:test"],
+        }
+        data = {"missing": [{"path": path, "size": info["narSize"], "public": True}]}
+        for count in (0, 1, 2):
+            self.assertEqual(
+                audit["adaptive"]({path: info}, data, {"a" * 12: count}),
+                [path] if count >= 2 else [],
+            )
+        self.assertEqual(
+            audit["adaptive"]({path: info | {"narSize": 2 << 30}}, data, {"a" * 12: 5}),
+            [],
+        )
+
     def test_baseline(self):
         old = {
             "ts": 1,

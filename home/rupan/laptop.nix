@@ -152,6 +152,67 @@
   streamcontroller.enable = true;
   cli-toys.enable = true;
   cli-tools.enable = true;
+  systemd.user.services.laptop-canary = {
+    Unit.Description = "Check hardware and desktop after a generation change";
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.python3}/bin/python3 ${../scripts/laptop-ops} canary";
+      Environment = "PATH=${
+        lib.makeBinPath [ pkgs.mesa-demos ]
+      }:/etc/profiles/per-user/rupan/bin:/run/current-system/sw/bin";
+    };
+  };
+  systemd.user.timers.laptop-canary = {
+    Timer = {
+      OnStartupSec = "5m";
+      OnUnitActiveSec = "15m";
+    };
+    Install.WantedBy = [ "timers.target" ];
+  };
+  systemd.user.services.laptop-worker = {
+    Unit = {
+      Description = "Build homelab checks while locked and cool";
+      ConditionACPower = true;
+    };
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.python3}/bin/python3 ${../scripts/laptop-ops} worker";
+      TimeoutStartSec = "30min";
+      Nice = 19;
+      CPUWeight = 10;
+      MemoryMax = "5G";
+    };
+  };
+  systemd.user.timers.laptop-worker = {
+    Timer = {
+      OnStartupSec = "10m";
+      OnUnitActiveSec = "15m";
+    };
+    Install.WantedBy = [ "timers.target" ];
+  };
+  systemd.user.services.laptop-security = {
+    Unit = {
+      Description = "Review laptop and NAS Nix inventories";
+      ConditionACPower = true;
+    };
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.python3}/bin/python3 ${../scripts/laptop-ops} security";
+      Environment = "PATH=${
+        lib.makeBinPath [ pkgs.vulnix ]
+      }:/etc/profiles/per-user/rupan/bin:/run/current-system/sw/bin";
+      TimeoutStartSec = "60min";
+      MemoryMax = "4G";
+      Nice = 19;
+    };
+  };
+  systemd.user.timers.laptop-security = {
+    Timer = {
+      OnCalendar = "Sun *-*-* 12:00";
+      Persistent = true;
+    };
+    Install.WantedBy = [ "timers.target" ];
+  };
   systemd.user.services.laptop-cache-audit = {
     Unit = {
       Description = "Measure realized project dependency coverage";
@@ -159,7 +220,8 @@
     };
     Service = {
       Type = "oneshot";
-      ExecStart = "${pkgs.python3}/bin/python3 ${../scripts/laptop-cache-audit} --record";
+      ExecCondition = "${pkgs.python3}/bin/python3 ${../scripts/laptop-ops} ready";
+      ExecStart = "${pkgs.python3}/bin/python3 ${../scripts/laptop-cache-audit} --record --adaptive";
       TimeoutStartSec = "5min";
       Nice = 15;
     };

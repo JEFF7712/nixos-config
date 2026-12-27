@@ -1,0 +1,358 @@
+#!/usr/bin/env python3
+import json
+import os
+import re
+import signal
+import subprocess as sp
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+home = Path.home()
+state = home / ".local/state/laptop-health"
+repo = home / "homelab"
+system = Path("/nix/var/nix/profiles/system")
+generation = system.readlink().name.split("-")[1] if system.is_symlink() else "unknown"
+
+
+def read(p):
+    try:
+        return Path(p).read_text().strip()
+    except OSError:
+        return ""
+
+
+def run(*args, timeout=6):
+    try:
+        return sp.check_output(
+            args, text=True, stderr=sp.DEVNULL, timeout=timeout
+        ).strip()
+    except (OSError, sp.SubprocessError):
+        return ""
+
+
+def profile():
+    default = run("ip", "-4", "route", "show", "default")
+    dev = re.search(r"\bdev (\S+)", default)
+    if not dev:
+        return "offline"
+    meter = run("nmcli", "-g", "GENERAL.METERED", "device", "show", dev[1])
+    if not meter.startswith("no"):
+        return "metered"
+    route = run("ip", "-4", "route", "get", "10.0.30.20")
+    if re.search(r"\bsrc 10\.0\.(10|20)\.50\b", route):
+        return "home"
+    if "dev wt0 " in route:
+        return "remote"
+    return "away"
+
+
+def on_ac():
+    return read("/sys/class/power_supply/ADP1/online") == "1"
+
+
+def ready():
+    return on_ac() and profile() in ("home", "remote")
+
+
+def canary():
+    mode = profile()
+    display = run("niri", "msg", "-j", "outputs")
+    probes = {
+        "intel": any(
+            read(p) == "0x8086"
+            for p in Path("/sys/class/drm").glob("card*/device/vendor")
+        ),
+        "nvidia": bool(read("/sys/module/nvidia/version")),
+        "niri": bool(
+            display
+            and any(
+                o.get("current_mode") is not None for o in json.loads(display).values()
+            )
+        ),
+        "quickshell": bool(
+            run("pgrep", "-u", str(os.getuid()), "-x", "quickshell|.quickshell-wra")
+        ),
+        "audio": bool(run("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@")),
+        "bluetooth": bool(run("bluetoothctl", "show")),
+        "wifi": bool(list(Path("/sys/class/net").glob("wl*"))),
+        "webcam": Path("/dev/video0").exists(),
+        "face_config": Path("/dev/video2").exists()
+        and "howdy" in read("/etc/pam.d/swaylock"),
+        "netbird": run("systemctl", "is-active", "netbird.service") == "active",
+        "cache": None,
+        "backup": None,
+        "resume": None,
+        "prime": None,
+    }
+    reboot = (
+        Path("/run/booted-system/kernel").resolve()
+        != Path("/run/current-system/kernel").resolve()
+    )
+    if mode in ("home", "remote"):
+        probes["cache"] = "StoreDir: /nix/store" in run(
+            "curl", "--max-time", "4", "-fsS", "https://nix.rupan.dev/nix-cache-info"
+        )
+        stamp = Path("/var/lib/laptop-health/backup")
+        if on_ac():
+            probes["backup"] = (
+                stamp.exists() and time.time() - stamp.stat().st_mtime < 72 * 3600
+            )
+    if read("/run/laptop-last-sleep"):
+        sleep = read("/run/laptop-last-sleep").split()
+        if (
+            len(sleep) == 3
+            and int(sleep[0]) >= Path("/etc/laptop-revision").lstat().st_mtime
+        ):
+            probes["resume"] = int(sleep[1]) > 0 and probes["niri"] and probes["audio"]
+    if (
+        on_ac()
+        and read("/sys/bus/pci/devices/0000:01:00.0/power/runtime_status") == "active"
+    ):
+        probes["prime"] = bool(run("nvidia-smi", "-L")) and "NVIDIA" in run(
+            "nvidia-offload", "glxinfo", "-B"
+        )
+    failed = [k for k, v in probes.items() if v is False]
+    print(
+        "laptop_ops",
+        f"generation={generation} failures={len(failed)} skipped={list(probes.values()).count(None)} reboot={int(reboot)} network={mode}",
+    )
+    for name in failed:
+        print("laptop_canary_failed", f"generation={generation} probe={name}")
+    report = {
+        "generation": generation,
+        "network": mode,
+        "reboot_pending": reboot,
+        "probes": probes,
+    }
+    save("canary.json", report)
+    print(json.dumps(report))
+
+
+def save(name, obj):
+    state.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", dir=state, delete=False) as f:
+        json.dump(obj, f)
+    os.replace(f.name, state / name)
+
+
+def cool():
+    temps = {
+        read(z / "type"): read(z / "temp")
+        for z in Path("/sys/class/thermal").glob("thermal_zone*")
+    }
+    return (
+        int(temps.get("x86_pkg_temp") or 100000) < 80000
+        and int(temps.get("SEN4") or 100000) < 58000
+    )
+
+
+def available():
+    return (
+        bool(run("pgrep", "-x", "-u", str(os.getuid()), "hyprlock"))
+        and ready()
+        and cool()
+    )
+
+
+def jobs(text):
+    names = text.split()
+    if (
+        not names
+        or len(set(names)) != len(names)
+        or len(names) > 3
+        or not set(names)
+        <= {"fleet-inventory", "topology", "kernel-modules-aggregation"}
+    ):
+        raise ValueError("unapproved check")
+    return names
+
+
+def worker():
+    if not available() or os.getloadavg()[0] > 2:
+        return
+    sp.run(
+        [
+            "git",
+            "-C",
+            repo,
+            "fetch",
+            "--quiet",
+            "--no-tags",
+            "origin",
+            "refs/heads/main:refs/remotes/origin/main",
+        ],
+        timeout=60,
+        check=True,
+    )
+    rev = run("git", "-C", repo, "rev-parse", "origin/main")
+    if not re.fullmatch("[0-9a-f]{40}", rev) or read(state / "worker-rev") == rev:
+        return
+    if not run(
+        "git", "-C", repo, "ls-remote", "origin", "refs/heads/main", timeout=15
+    ).startswith(rev):
+        return
+    work = jobs(run("git", "-C", repo, "show", rev + ":config/ci/laptop-jobs.txt"))
+    for n, job in enumerate(work):
+        if not available():
+            return
+        target = f"git+file://{repo}?dir=flake&rev={rev}#checks.x86_64-linux.{job}"
+        start = time.monotonic()
+        with sp.Popen(
+            [
+                "nix",
+                "build",
+                "--no-link",
+                "--no-write-lock-file",
+                "--option",
+                "accept-flake-config",
+                "false",
+                "--max-jobs",
+                "1",
+                "--cores",
+                "2",
+                target,
+            ],
+            start_new_session=True,
+        ) as proc:
+            while proc.poll() is None:
+                time.sleep(4)
+                if proc.poll() is None and not available():
+                    os.killpg(proc.pid, signal.SIGTERM)
+                    return
+            if proc.returncode:
+                raise RuntimeError(job)
+        print(
+            f"laptop_ops generation={generation} revision={rev} job={job} jobs={n + 1} seconds={time.monotonic() - start:.2f}",
+            flush=True,
+        )
+    state.mkdir(parents=True, exist_ok=True)
+    (state / "worker-rev").write_text(rev)
+
+
+def stale(lock):
+    nodes = lock["nodes"]
+    return sorted(
+        k
+        for k, v in nodes[lock["root"]]["inputs"].items()
+        if isinstance(v, str)
+        and (ts := nodes[v].get("locked", {}).get("lastModified"))
+        and time.time() - ts > 90 * 86400
+    )
+
+
+def review(matches, flake):
+    names = sorted(
+        {
+            entry["pname"]
+            for entry in matches
+            if re.fullmatch("[A-Za-z0-9_+.-]+", entry["pname"])
+        }
+    )
+    expression = """
+      let pkgs = (builtins.getFlake (builtins.getEnv "REVIEW_FLAKE")).inputs.nixpkgs.legacyPackages.x86_64-linux;
+          names = builtins.fromJSON (builtins.getEnv "REVIEW_NAMES");
+          version = name: let result = builtins.tryEval (pkgs.${name}.version or null);
+            in if result.success then result.value else null;
+      in builtins.listToAttrs (map (name: { inherit name; value = version name; }) names)
+    """
+    result = sp.run(
+        ["nix", "eval", "--offline", "--impure", "--json", "--expr", expression],
+        capture_output=True,
+        text=True,
+        env={
+            **os.environ,
+            "REVIEW_FLAKE": str(flake),
+            "REVIEW_NAMES": json.dumps(names),
+        },
+        timeout=180,
+        check=False,
+    )
+    versions = json.loads(result.stdout) if result.returncode == 0 else {}
+    for entry in matches:
+        entry["other_repo_pin"] = versions.get(entry["pname"])
+        entry["advisories"] = [
+            "https://nvd.nist.gov/vuln/detail/" + cve for cve in entry["affected_by"]
+        ]
+    return bool(versions)
+
+
+def security():
+    errors = []
+    for name, lock in [
+        ("laptop", home / "nixos/flake.lock"),
+        ("nas", repo / "flake/flake.lock"),
+    ]:
+        old = stale(json.loads(lock.read_text()))
+        with tempfile.TemporaryDirectory() as tmp:
+            args = ["-S"]
+            if name == "nas":
+                paths = run(
+                    "ssh",
+                    "-o",
+                    "BatchMode=yes",
+                    "-o",
+                    "ConnectTimeout=5",
+                    "rupan@10.0.30.20",
+                    "nix-store -qR /run/current-system",
+                    timeout=30,
+                ).splitlines()
+                if not paths or not all(p.startswith("/nix/store/") for p in paths):
+                    errors.append(name)
+                    continue
+                f = Path(tmp) / "inventory.json"
+                f.write_text(
+                    json.dumps(
+                        {p: {"name": Path(p).name[33:], "patches": []} for p in paths}
+                    )
+                )
+                args = ["-f", str(f)]
+            result = sp.run(
+                ["vulnix", "-j", *args],
+                capture_output=True,
+                text=True,
+                timeout=1500,
+                check=False,
+            )
+            if result.returncode not in (0, 2) or not result.stdout.strip().startswith(
+                "["
+            ):
+                raise RuntimeError("scanner unavailable")
+            matches = json.loads(result.stdout)
+            compared = review(
+                matches, repo / "flake" if name == "laptop" else home / "nixos"
+            )
+            save(
+                name + "-security.json",
+                {
+                    "timestamp": time.time(),
+                    "compared": compared,
+                    "stale_inputs": old,
+                    "candidates": matches,
+                },
+            )
+            print(
+                f"laptop_ops host_id={name} stale={len(old)} candidates={len(matches)}"
+            )
+    if errors:
+        raise RuntimeError("missing inventory " + ",".join(errors))
+
+
+if __name__ == "__main__":
+    os.environ["LC_ALL"] = "C"
+    task = sys.argv[1]
+    try:
+        if task == "profile":
+            print(profile())
+        elif task == "ready":
+            sys.exit(0 if ready() else 1)
+        elif task == "canary":
+            canary()
+        elif task == "worker":
+            worker()
+        elif task == "security" and ready():
+            security()
+    except Exception:
+        print(f"laptop_ops_error task={task}", flush=True)
+        raise

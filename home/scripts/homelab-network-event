@@ -28,6 +28,10 @@ esac
 # Home Wi-Fi (10.0.20.x): route the Services subnet via the local gateway in
 # the main table. Off-home 10.20.x networks would blackhole only 10.0.40/24
 # until disconnect, which removes the route above.
+if [ "$wifi_address" = "10.0.20.50" ]; then
+  resolvectl dns "$iface" 10.0.30.10
+  resolvectl domain "$iface" '~homelab' '~rupan.dev'
+fi
 if [ -n "$wifi_address" ]; then
   ip route replace 10.0.40.0/24 via 10.0.20.1 dev "$iface" metric 600
 fi
