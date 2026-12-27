@@ -35,7 +35,9 @@
     };
 
     # Disable runtime D3 transitions after a GSP resume crash blocked system sleep.
-    boot.extraModprobeConfig = "options nvidia NVreg_DynamicPowerManagement=0x00";
+    boot.extraModprobeConfig = lib.mkIf (
+      !config.hardware.nvidia.powerManagement.finegrained
+    ) "options nvidia NVreg_DynamicPowerManagement=0x00";
 
     systemd.services =
       lib.genAttrs
@@ -80,6 +82,12 @@
       };
 
     hardware.nvidia-container-toolkit.enable = true;
+
+    specialisation.rtd3.configuration = {
+      system.nixos.tags = [ "rtd3" ];
+      environment.etc."zenbook-rtd3".text = "trial";
+      hardware.nvidia.powerManagement.finegrained = lib.mkForce true;
+    };
 
     specialisation.performance.configuration = {
       system.nixos.tags = [ "performance" ];
