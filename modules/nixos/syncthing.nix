@@ -100,6 +100,8 @@ in
               ignorePatterns = buildIgnores;
             };
             "laptop-homelab" = mkSendOnlyFolder "laptop-homelab" "/home/rupan/homelab" {
+              fsWatcherDelayS = 60;
+              fsWatcherTimeoutS = 180;
               ignorePatterns = buildIgnores;
             };
             "laptop-obsidian" = mkSendOnlyFolder "laptop-obsidian" "/home/rupan/obsidian" { };
