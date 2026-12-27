@@ -123,6 +123,30 @@
   ];
 
   services.power-profiles-daemon.enable = true;
+  systemd.services.zenbook-thermal = {
+    description = "Select the Zenbook AC profile from demand and thermal headroom";
+    wantedBy = [ "multi-user.target" ];
+    after = [
+      "asusd.service"
+      "power-profiles-daemon.service"
+    ];
+    unitConfig.ConditionPathExists = "/sys/firmware/acpi/platform_profile";
+    path = [ pkgs.power-profiles-daemon ];
+    serviceConfig = {
+      # ASUS ProfileBalancedEpp 2 is BalancePerformance.
+      ExecStartPre = "${pkgs.systemd}/bin/busctl set-property xyz.ljones.Asusd /xyz/ljones xyz.ljones.Platform ProfileBalancedEpp u 2";
+      ExecStart = "${pkgs.python3}/bin/python3 ${../../modules/nixos/zenbook-thermal.py}";
+      RuntimeDirectory = "zenbook-thermal";
+      Restart = "on-failure";
+      RestartSec = "30s";
+      NoNewPrivileges = true;
+      ProtectSystem = "strict";
+      ProtectHome = true;
+      PrivateNetwork = true;
+      CapabilityBoundingSet = "";
+      MemoryMax = "96M";
+    };
+  };
   services.thermald.enable = true;
   services.fwupd.enable = true;
   # fwupd requires polkit for authorization; avoid activation race and timer restart on switch.
