@@ -160,11 +160,7 @@ def cool():
 
 
 def available():
-    return (
-        bool(run("pgrep", "-x", "-u", str(os.getuid()), "hyprlock"))
-        and ready()
-        and cool()
-    )
+    return ready() and cool()
 
 
 def jobs(text):

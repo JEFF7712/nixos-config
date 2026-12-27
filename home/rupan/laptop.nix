@@ -171,7 +171,7 @@
   };
   systemd.user.services.laptop-worker = {
     Unit = {
-      Description = "Build homelab checks while locked and cool";
+      Description = "Build homelab checks on AC with thermal headroom";
       ConditionACPower = true;
     };
     Service = {
