@@ -30,8 +30,22 @@ def command(*args: str) -> str:
         return ""
 
 
-def metrics() -> dict[str, int | float]:
-    values: dict[str, int | float] = {}
+def active_generation(marker: str, active: str) -> dict:
+    name, _, target = marker.partition(" ")
+    parts = name.split("-")
+    if (
+        target == active
+        and len(parts) == 3
+        and parts[0] in ("system", "comin")
+        and parts[1].isdigit()
+        and parts[2] == "link"
+    ):
+        return {"profile": parts[0], "generation": int(parts[1])}
+    return {}
+
+
+def metrics() -> dict[str, int | float | str]:
+    values: dict[str, int | float | str] = {}
     bat = "/sys/class/power_supply/BAT0/"
     for key in (
         "capacity",
@@ -86,11 +100,11 @@ def metrics() -> dict[str, int | float]:
         values["psi"] = float(pressure[1].split("=")[1])
     fs = os.statvfs("/nix/store")
     values["free_gib"] = round(fs.f_bavail * fs.f_frsize / 2**30, 2)
-    gen = Path("/nix/var/nix/profiles/system")
-    if gen.is_symlink():
-        name = gen.readlink().name.split("-")
-        if len(name) > 1 and name[1].isdigit():
-            values["generation"] = int(name[1])
+    values.update(
+        active_generation(
+            read("/run/laptop-generation"), str(Path("/run/current-system").resolve())
+        )
+    )
     values["load"] = round(os.getloadavg()[0], 2)
     values["battery"] = int(read(bat + "status") == "Discharging")
     nvme = next(
@@ -145,6 +159,7 @@ def compare(rows: list[dict], current: dict) -> dict:
             r
             for r in rows
             if key in r
+            and r.get("profile") == current.get("profile")
             and r.get("battery") == current.get("battery")
             and (
                 key not in ("cpu_c", "watts", "psi")
@@ -391,7 +406,10 @@ def local_checks():
     if not raw:
         return {}
     data = json.loads(raw)
-    if str(data["generation"]) != str(metrics().get("generation")):
+    active = metrics()
+    if data.get("profile") != active.get("profile") or str(data["generation"]) != str(
+        active.get("generation")
+    ):
         return {}
     failed = [k for k, v in data["probes"].items() if v is False]
     return {
@@ -562,13 +580,14 @@ if __name__ == "__main__":
                 "laptop_smart",
                 *(f"{k}={v}" for k, v in smart(json.load(sys.stdin)).items()),
             )
-        elif sys.argv[1:2] == ["switch"]:
+        elif sys.argv[1:2] == ["switch"] and "generation" in values:
             folder = Path.home() / ".local/state/laptop-health"
             folder.mkdir(parents=True, exist_ok=True)
             sample(
                 {
                     "switch_seconds": int(sys.argv[2]),
                     "generation": values["generation"],
+                    "profile": values["profile"],
                 },
                 folder / "switch.json",
             )

@@ -87,3 +87,7 @@ versions from the other repository's nixpkgs pin when available. Review
 upstream fixes and backports before updating. NAS names come from the
 running closure without patch metadata. Counts are candidates, and a
 different version alone does not establish a fix.
+
+Activation matches the running system to the comin or local system profile.
+Only matching generations in the same profile form a baseline. Samples
+from before profile tracking stay out of the comparison.

@@ -14,6 +14,18 @@ ops = runpy.run_path(str(scripts / "laptop-ops"))
 
 
 class Insights(unittest.TestCase):
+    def test_active_generation(self):
+        parse = health["active_generation"]
+        self.assertEqual(
+            parse("comin-31-link /active", "/active"),
+            {"generation": 31, "profile": "comin"},
+        )
+        self.assertEqual(parse("system-184-link /local", "/active"), {})
+        self.assertEqual(parse("", "/active"), {})
+        old = {"generation": 184, "ts": 1, "switch_seconds": 10}
+        new = {"generation": 31, "profile": "comin", "ts": 2, "switch_seconds": 180}
+        self.assertEqual(health["compare"]([old] * 3 + [new], new), {})
+
     def test_network(self):
         profile = ops["profile"]
         for expected, replies in [
