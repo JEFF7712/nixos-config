@@ -47,13 +47,28 @@ this guest TCP access to the NAS cache at `10.0.30.20:8090` (niks3).
 
 ## Claude Remote Control
 
-The `claude-remote-control` user service runs `claude remote-control` in
-`~/workspace/homelab`, so the Claude mobile app and claude.ai/code can start
-sessions on this guest. Each session gets its own git worktree; at most four
-run at once because they share the 8 GiB of RAM. Sessions run with
-`bypassPermissions`, matching the Codex daemon. The server uses the developer's
-Claude login (runtime data); if it lapses, run `claude` once interactively and
-`systemctl --user restart claude-remote-control`.
+Two user services run `claude remote-control`, so the Claude mobile app and
+claude.ai/code can start sessions on this guest. A server only offers the
+directory it runs in:
+
+- `claude-remote-control` runs in `~/workspace/homelab` and gives each session
+  its own git worktree.
+- `claude-remote-control-workspace` runs in `~/workspace`. Its sessions share
+  that directory and can work in any project below it, so name the project in
+  the first message.
+
+Neither sets `--capacity`, so Claude's default of 32 sessions per server
+applies; the practical limit is the guest's RAM. Sessions run with
+`bypassPermissions`, matching the Codex daemon.
+
+Claude must trust a directory before a server can run there: run `claude` in
+it once and accept the prompt. The servers use the developer's Claude login
+(runtime data); if it lapses, run `claude` once interactively and restart both.
+
+`just switch vm` does not restart a running server, because that ends its
+sessions. Apply unit changes with
+`systemctl --user restart claude-remote-control claude-remote-control-workspace`
+when no session is active.
 
 ## Browser and screenshots
 
