@@ -105,6 +105,18 @@ in
     sops.secrets."restic/password" = { };
 
     environment.etc."laptop-revision".text = self.rev or "uncommitted";
+    # The comin profile directory is private to root.
+    system.activationScripts.laptopGeneration.text = ''
+      : > /run/laptop-generation.new
+      for profile in /nix/var/nix/profiles/system-profiles/comin /nix/var/nix/profiles/system; do
+        if [ "$(readlink -f "$profile" || true)" = "$systemConfig" ]; then
+          printf '%s %s\n' "$(basename "$(readlink "$profile")")" "$systemConfig" > /run/laptop-generation.new
+          break
+        fi
+      done
+      chmod 0644 /run/laptop-generation.new
+      mv -f /run/laptop-generation.new /run/laptop-generation
+    '';
     users.groups.laptop-metrics = { };
     users.users.laptop-metrics = {
       isSystemUser = true;

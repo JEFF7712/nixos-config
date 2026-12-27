@@ -12,8 +12,6 @@ from pathlib import Path
 home = Path.home()
 state = home / ".local/state/laptop-health"
 repo = home / "homelab"
-system = Path("/nix/var/nix/profiles/system")
-generation = system.readlink().name.split("-")[1] if system.is_symlink() else "unknown"
 
 
 def read(p):
@@ -21,6 +19,15 @@ def read(p):
         return Path(p).read_text().strip()
     except OSError:
         return ""
+
+
+marker, _, target = read("/run/laptop-generation").partition(" ")
+match = re.fullmatch(r"(comin|system)-(\d+)-link", marker)
+profile_name, generation = (
+    match.groups()
+    if match and target == str(Path("/run/current-system").resolve())
+    else ("unknown", "unknown")
+)
 
 
 def run(*args, timeout=6):
@@ -116,11 +123,15 @@ def canary():
     failed = [k for k, v in probes.items() if v is False]
     print(
         "laptop_ops",
-        f"generation={generation} failures={len(failed)} skipped={list(probes.values()).count(None)} reboot={int(reboot)} network={mode}",
+        f"profile={profile_name} generation={generation} failures={len(failed)} skipped={list(probes.values()).count(None)} reboot={int(reboot)} network={mode}",
     )
     for name in failed:
-        print("laptop_canary_failed", f"generation={generation} probe={name}")
+        print(
+            "laptop_canary_failed",
+            f"profile={profile_name} generation={generation} probe={name}",
+        )
     report = {
+        "profile": profile_name,
         "generation": generation,
         "network": mode,
         "reboot_pending": reboot,
@@ -224,7 +235,7 @@ def worker():
             if proc.returncode:
                 raise RuntimeError(job)
         print(
-            f"laptop_ops generation={generation} revision={rev} job={job} jobs={n + 1} seconds={time.monotonic() - start:.2f}",
+            f"laptop_ops profile={profile_name} generation={generation} revision={rev} job={job} jobs={n + 1} seconds={time.monotonic() - start:.2f}",
             flush=True,
         )
     state.mkdir(parents=True, exist_ok=True)
