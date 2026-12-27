@@ -12,6 +12,16 @@
 let
   cfg = config.homelab.backup;
   home = config.users.users.${cfg.user}.home;
+  backupReady = pkgs.writeShellScript "backup-network" ''
+    export PATH=${
+      lib.makeBinPath [
+        pkgs.networkmanager
+        pkgs.iproute2
+      ]
+    }
+    ${pkgs.python3}/bin/python3 ${../../home/scripts/laptop-ops} ready || exit 1
+    exec ${lib.getExe pkgs.curl} -s -o /dev/null --max-time 10 ${cfg.endpoint}
+  '';
   # Synced send-only to the NAS by modules/nixos/syncthing.nix.
   syncedFolders = [
     "documents"
@@ -116,7 +126,7 @@ in
       unitConfig.ConditionACPower = true;
       serviceConfig = {
         Type = "oneshot";
-        ExecCondition = "${lib.getExe pkgs.curl} -s -o /dev/null --max-time 10 ${cfg.endpoint}";
+        ExecCondition = "${backupReady}";
         PrivateTmp = true;
         RuntimeDirectory = "laptop-restore-drill";
         RuntimeDirectoryMode = "0700";
@@ -229,7 +239,7 @@ in
         ${pkgs.coreutils}/bin/touch /var/lib/laptop-health/backup
       '';
       serviceConfig = {
-        ExecCondition = "${lib.getExe pkgs.curl} -s -o /dev/null --max-time 10 ${cfg.endpoint}";
+        ExecCondition = "${backupReady}";
         Nice = 19;
         IOSchedulingClass = "idle";
         CPUWeight = 20;

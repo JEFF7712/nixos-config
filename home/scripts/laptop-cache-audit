@@ -3,10 +3,16 @@ import argparse
 import concurrent.futures
 import http.client
 import json
+import os
+import re
 import subprocess
+import tempfile
 import threading
 import time
+import urllib.parse
+from collections import Counter
 from pathlib import Path
+from statistics import median
 
 connections = threading.local()
 
@@ -117,6 +123,108 @@ def plan(paths: dict, data: dict, budget: int = 5 << 30) -> list[str]:
     return roots
 
 
+def adaptive(paths, data, counts):
+    ranked = []
+    for item in data["missing"]:
+        prefix = Path(item["path"]).name[:12]
+        frequency = counts.get(prefix, 0)
+        if item["public"] and frequency >= 2:
+            ranked.append((frequency * item["size"], item))
+    ranked.sort(key=lambda pair: -pair[0])
+    return plan(paths, {"missing": [item for _, item in ranked]}, 1 << 30)
+
+
+def lookups():
+    counts = Counter()
+    end = time.time_ns()
+    for _ in range(28):
+        start = end - 21600 * 10**9
+        params = urllib.parse.urlencode(
+            {
+                "query": '{hostname="nas-01",unit="nginx.service"} |= "laptop_cache status=404 " |= "lookup="',
+                "start": start,
+                "end": end,
+                "limit": 1000,
+            }
+        )
+        url = (
+            "/api/v1/namespaces/observability/services/http:loki:3100/proxy/loki/api/v1/query_range?"
+            + params
+        )
+        response = json.loads(
+            subprocess.check_output(["kubectl", "get", "--raw", url], timeout=12)
+        )
+        for stream in response["data"]["result"]:
+            for _, line in stream["values"]:
+                match = re.search(r" lookup=([a-z0-9]{12})\b", line)
+                if match:
+                    counts[match[1]] += 1
+        end = start
+    return counts
+
+
+def promote(paths, data):
+    counts = lookups()
+    roots = adaptive(paths, data, counts)
+    dest = Path.home() / "documents/laptop-cache-roots.txt"
+    if roots or dest.is_file():
+        with tempfile.NamedTemporaryFile(dir=dest.parent, mode="w", delete=False) as f:
+            f.writelines(p + "\n" for p in roots)
+            os.fchmod(f.fileno(), 0o644)
+        os.replace(f.name, dest)
+    print(f"laptop_ops promoted={len(roots)}")
+
+
+def benchmark(path):
+    key = Path(path).name[:32]
+    if not re.fullmatch("[a-z0-9]{32}", key):
+        raise SystemExit("Expected a public Nix store path")
+    hosts = ["nix.rupan.dev", "cache.nixos.org"]
+    files = {}
+    times = {host: [] for host in hosts}
+    for host in hosts:
+        conn = http.client.HTTPSConnection(host, timeout=8)
+        conn.request("GET", f"/{key}.narinfo")
+        response = conn.getresponse()
+        if response.status != 200:
+            raise SystemExit(f"Not cached by {host}")
+        fields = dict(
+            line.split(": ", 1)
+            for line in response.read().decode().splitlines()
+            if ": " in line
+        )
+        conn.close()
+        if not re.fullmatch(r"nar/[a-z0-9.-]+", fields["URL"]):
+            raise SystemExit("Unsupported NAR URL")
+        files[host] = fields
+    if len({info["NarHash"] for info in files.values()}) != 1:
+        raise SystemExit("NAR mismatch")
+    for _ in range(3):
+        for host in hosts:
+            conn = http.client.HTTPSConnection(host, timeout=12)
+            start = time.monotonic()
+            conn.request(
+                "GET", "/" + files[host]["URL"], headers={"Range": "bytes=0-1048575"}
+            )
+            response = conn.getresponse()
+            if (
+                response.status not in (200, 206)
+                or len(response.read(1048576)) != 1048576
+            ):
+                raise SystemExit("Expected at least 1 MiB from each cache")
+            times[host].append(round(1000 * (time.monotonic() - start)))
+            conn.close()
+        hosts.reverse()
+    print(
+        json.dumps(
+            {
+                "first_mib_ms": times,
+                "median_ms": {h: median(t) for h, t in times.items()},
+            }
+        )
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -127,8 +235,22 @@ def main() -> None:
     parser.add_argument(
         "--record", action="store_true", help="Log coverage totals without paths"
     )
+    parser.add_argument(
+        "--adaptive",
+        action="store_true",
+        help="Queue recurring signed misses for the NAS",
+    )
+    parser.add_argument(
+        "--benchmark",
+        metavar="PUBLIC_PATH",
+        help="Compare the first MiB of a public NAR with cache.nixos.org",
+    )
     parser.add_argument("projects", type=Path, nargs="*")
     args = parser.parse_args()
+    if args.benchmark:
+        return benchmark(args.benchmark)
+    if args.adaptive and not args.record:
+        parser.error("--adaptive requires --record")
     home = Path.home()
     projects = args.projects or [
         home / "homelab",
@@ -155,6 +277,8 @@ def main() -> None:
             f"bytes_pct={100 * summary['cached_bytes'] / summary['bytes']:.2f}",
             f"paths_pct={100 * summary['hits'] / summary['paths']:.2f}",
         )
+        if args.adaptive:
+            promote(paths, data)
     elif args.plan:
         if data["summary"]["unknown"]:
             raise SystemExit("Incomplete audit. Retry when the cache is reachable.")

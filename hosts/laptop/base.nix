@@ -417,6 +417,40 @@
     "https://nix.rupan.dev"
     "https://vicinae.cachix.org"
   ];
+  nix.settings.trusted-substituters = [ "https://nix.rupan.dev?priority=50" ];
+  nix.extraOptions = "!include /run/laptop-network/nix.conf";
+  systemd.timers.laptop-network = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnBootSec = "30s";
+      OnUnitActiveSec = "2min";
+      AccuracySec = "15s";
+    };
+  };
+  systemd.services.laptop-network = {
+    path = [
+      pkgs.iproute2
+      pkgs.networkmanager
+    ];
+    serviceConfig = {
+      Type = "oneshot";
+      RuntimeDirectory = "laptop-network";
+      RuntimeDirectoryPreserve = "yes";
+      ProtectSystem = "strict";
+      ProtectHome = true;
+      NoNewPrivileges = true;
+    };
+    script = ''
+      profile=$(${pkgs.python3}/bin/python3 ${../../home/scripts/laptop-ops} profile)
+      case "$profile" in
+        home) lab=https://nix.rupan.dev ;;
+        remote) lab=https://nix.rupan.dev?priority=50 ;;
+        *) lab="" ;;
+      esac
+      printf 'substituters = https://cache.nixos.org/ %s https://vicinae.cachix.org\n' "$lab" > "$RUNTIME_DIRECTORY/next"
+      mv "$RUNTIME_DIRECTORY/next" "$RUNTIME_DIRECTORY/nix.conf"
+    '';
+  };
   nix.settings.extra-trusted-public-keys = [
     "homelab-niks3-1:LXFpoJ6mA2PYYca5dMeXCu+I2Qqt6i8WeOlh5qTUhec="
     "vicinae.cachix.org-1:1kDrfienkGHPYbkpNj1mWTr7Fm1+zcenzgTizIcI3oc="
