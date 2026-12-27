@@ -190,7 +190,8 @@
         {
           _module.args.pkgs = pkgs;
 
-          packages.laptop-smoke = import ./checks/laptop-smoke.nix {
+          # Defer the full VM evaluation to the publication boot gate.
+          legacyPackages.laptop-smoke = import ./checks/laptop-smoke.nix {
             inherit pkgs;
             laptop = self.nixosConfigurations.laptop;
             source = ./home;
