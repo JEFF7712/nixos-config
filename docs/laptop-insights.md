@@ -71,11 +71,13 @@ Neither action silences shared alerts.
 
 ## Homelab worker and dependency review
 
-Every 15 minutes the worker checks for hyprlock, unmetered AC operation, load
-at most two and temperatures under 80 C package and 58 C SEN4. It fetches main
+Every 15 minutes the worker checks for AC power, an unmetered route to the
+homelab, a one-minute load average at most two and temperatures under 80 C
+package and 58 C SEN4. Screen locks and idle inhibitors have no effect.
+It fetches main
 without touching the checkout and builds the allowlisted checks in
 config/ci/laptop-jobs.txt once per commit, one at a time with two cores.
-It cancels its Nix client on unlock, loss of power, heat or network changes.
+It cancels its Nix client on loss of AC power, heat or network changes.
 A daemon build shared with another client can continue. Results go to Loki
 and Grafana. The worker has no cache signing key or inbound SSH listener and
 cannot approve CI or deploy a host.

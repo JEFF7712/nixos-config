@@ -47,19 +47,14 @@ class Insights(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ops["jobs"](unsafe)
         available = ops["available"]
-        for locked, ac, cool in (
-            (False, True, True),
-            (True, False, True),
-            (True, True, False),
-            (True, True, True),
-        ):
+        for ready, cool in ((False, True), (True, False), (True, True)):
             with patch.dict(
                 available.__globals__,
-                run=Mock(return_value=locked),
-                ready=Mock(return_value=ac),
+                run=Mock(side_effect=AssertionError("unexpected session probe")),
+                ready=Mock(return_value=ready),
                 cool=Mock(return_value=cool),
             ):
-                self.assertEqual(available(), locked and ac and cool)
+                self.assertEqual(available(), ready and cool)
 
     def test_recurring_lookup(self):
         path = "/nix/store/" + "a" * 32 + "-tool"
