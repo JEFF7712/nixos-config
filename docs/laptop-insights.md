@@ -1,6 +1,6 @@
 # Laptop health
 
-Open the system popup for current homelab state. The Laptop health dashboard
+Open the home popup in the bar for current homelab state. The Laptop health dashboard
 in Grafana shows history. The desktop watcher checks every ten minutes.
 An unavailable data source means unknown. CI status covers recent pipelines
 in the laptop and homelab repositories.

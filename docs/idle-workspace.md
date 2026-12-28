@@ -5,9 +5,16 @@ the wallpaper on each monitor. It scores visual detail, luminance and saturation
 text contrast, screen margins and optional exclusions. The compact layout fits
 beside central artwork. Automatic placement requires a clearly quiet region;
 otherwise the greeting uses the centered wide layout when it fits. A uniform
-wallpaper also retains the centered layout. The widgets are drawn directly over
-the wallpaper without a background panel. Explicit placement preferences and
+wallpaper also retains the centered layout. Explicit placement preferences and
 exclusions remain available.
+
+Soft profiles draw the widgets directly over the wallpaper, with a feathered scrim
+only behind the centered fallback on busy images. Profiles with `flatMode` never
+draw a panel, scrim or shadow. They set `adaptiveInk`, which picks dark or light text
+per region, tinted with the hue of the wallpaper behind it, and places it over quiet
+areas. When no area is calm enough for the full layout, only the clock, date and
+greeting remain. Flat profiles also hide the visualizer when nothing is playing, list
+Bluetooth devices as rows, and fade between layouts instead of morphing.
 
 `services/WallpaperLayout.qml` runs `services/internal/wallpaper_layout.py` with
 the existing `iris-python` environment. Analysis uses a thumbnail with a maximum

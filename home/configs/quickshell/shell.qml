@@ -58,6 +58,61 @@ ShellRoot {
         id: hassService
     }
 
+    Services.HomelabService {
+        id: homelabService
+    }
+
+    readonly property bool atHome: {
+        const activeSsid = networkService.activeSsid;
+        const wiredConnected = networkService.wiredConnected;
+
+        if (activeSsid === "JSR")
+            return true;
+
+        const wiredList = networkService.wiredConnections;
+        if (wiredConnected && wiredList) {
+            for (let i = 0; i < wiredList.count; i++) {
+                const conn = wiredList.get(i);
+                if (conn && conn.active) {
+                    const name = (conn.name || "").toLowerCase();
+                    if (name.includes("opnsense"))
+                        return true;
+                }
+            }
+        }
+
+        if (hassService && hassService.trustedNetwork) {
+            const trusted = hassService.trustedNetwork.split(",").map(s => s.trim().toLowerCase()).filter(s => s.length > 0);
+            if (activeSsid && trusted.includes(activeSsid.toLowerCase()))
+                return true;
+            if (wiredConnected && wiredList) {
+                for (let i = 0; i < wiredList.count; i++) {
+                    const conn = wiredList.get(i);
+                    if (conn && conn.active) {
+                        const name = (conn.name || "").toLowerCase();
+                        if (trusted.includes(name))
+                            return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+    readonly property bool homeModuleShown: root.atHome || homelabService.reachable
+    onHomeModuleShownChanged: if (!root.homeModuleShown)
+        homePopup.close()
+
+    Connections {
+        target: networkService
+        function onActiveSsidChanged() {
+            homelabService.check();
+        }
+        function onWiredConnectedChanged() {
+            homelabService.check();
+        }
+    }
+
     Services.JsonPoller {
         id: agentPoller
         script: "agent-status"
@@ -202,7 +257,7 @@ ShellRoot {
     }
 
     function applyTheme(theme) {
-        const popups = [volumePopup, brightnessPopup, wifiPopup, bluetoothPopup, batteryPopup, calendarPopup, notificationsPopup, systemPopup, mediaPopup, hassPopup];
+        const popups = [volumePopup, brightnessPopup, wifiPopup, bluetoothPopup, batteryPopup, calendarPopup, notificationsPopup, systemPopup, mediaPopup, homePopup];
         for (const p of popups) {
             if (p)
                 p.suppressPrewarm = true;
@@ -396,13 +451,13 @@ ShellRoot {
             root.reloadTheme()
     }
 
-    readonly property bool anyPopupShown: volumePopup.active || brightnessPopup.active || wifiPopup.active || bluetoothPopup.active || batteryPopup.active || calendarPopup.active || notificationsPopup.active || systemPopup.active || mediaPopup.active || hassPopup.active
-    readonly property bool anyPopupWarming: volumePopup.warming || brightnessPopup.warming || wifiPopup.warming || bluetoothPopup.warming || batteryPopup.warming || calendarPopup.warming || notificationsPopup.warming || systemPopup.warming || mediaPopup.warming || hassPopup.warming
+    readonly property bool anyPopupShown: volumePopup.active || brightnessPopup.active || wifiPopup.active || bluetoothPopup.active || batteryPopup.active || calendarPopup.active || notificationsPopup.active || systemPopup.active || mediaPopup.active || homePopup.active
+    readonly property bool anyPopupWarming: volumePopup.warming || brightnessPopup.warming || wifiPopup.warming || bluetoothPopup.warming || batteryPopup.warming || calendarPopup.warming || notificationsPopup.warming || systemPopup.warming || mediaPopup.warming || homePopup.warming
 
     function showOnly(target, centerX, screen) {
         root.popupScreen = screen;
         target.anchorCenterX = (centerX === undefined || centerX === null) ? -1 : centerX;
-        const popups = [volumePopup, brightnessPopup, wifiPopup, bluetoothPopup, batteryPopup, calendarPopup, notificationsPopup, systemPopup, mediaPopup, hassPopup];
+        const popups = [volumePopup, brightnessPopup, wifiPopup, bluetoothPopup, batteryPopup, calendarPopup, notificationsPopup, systemPopup, mediaPopup, homePopup];
         for (const p of popups) {
             if (p !== target)
                 p.close();
@@ -420,7 +475,7 @@ ShellRoot {
             notifications: notificationsPopup,
             system: systemPopup,
             media: mediaPopup,
-            home: hassPopup
+            home: homePopup
         })
     readonly property string openPopupName: {
         for (const name in root.popupsByName) {
@@ -463,6 +518,8 @@ ShellRoot {
             const popup = root.popupsByName[name];
             if (!popup)
                 return "unknown popup; one of: " + Object.keys(root.popupsByName).join(" ");
+            if (name === "home" && !root.homeModuleShown)
+                return "home unavailable: not on the home network and the homelab is unreachable";
             const bars = barVariants.instances;
             const bar = bars.find(b => b.modelData.name === output) || bars[0];
             if (!bar)
@@ -485,7 +542,7 @@ ShellRoot {
         notificationsPopup.close();
         systemPopup.close();
         mediaPopup.close();
-        hassPopup.close();
+        homePopup.close();
     }
 
     Variants {
@@ -537,6 +594,13 @@ ShellRoot {
             showSystem: root.showSystem
             showTray: root.showTray
             showHass: root.showHass
+            atHome: root.atHome
+            homeModuleShown: root.homeModuleShown
+            onHomeRefreshRequested: {
+                homelabService.refresh();
+                if (root.atHome)
+                    hassService.refresh();
+            }
             barFont: root.barFont
             flatMode: root.flatMode
             showBarDividers: root.showBarDividers
@@ -561,7 +625,7 @@ ShellRoot {
             onNotificationsClicked: centerX => root.showOnly(notificationsPopup, centerX, modelData)
             onSystemClicked: centerX => root.showOnly(systemPopup, centerX, modelData)
             onMediaClicked: centerX => root.showOnly(mediaPopup, centerX, modelData)
-            onHassClicked: centerX => root.showOnly(hassPopup, centerX, modelData)
+            onHassClicked: centerX => root.showOnly(homePopup, centerX, modelData)
             onVolumeHovered: centerX => root.hoverModule(volumePopup, centerX, modelData)
             onBrightnessHovered: centerX => root.hoverModule(brightnessPopup, centerX, modelData)
             onWifiHovered: centerX => root.hoverModule(wifiPopup, centerX, modelData)
@@ -571,7 +635,7 @@ ShellRoot {
             onNotificationsHovered: centerX => root.hoverModule(notificationsPopup, centerX, modelData)
             onSystemHovered: centerX => root.hoverModule(systemPopup, centerX, modelData)
             onMediaHovered: centerX => root.hoverModule(mediaPopup, centerX, modelData)
-            onHassHovered: centerX => root.hoverModule(hassPopup, centerX, modelData)
+            onHassHovered: centerX => root.hoverModule(homePopup, centerX, modelData)
         }
     }
 
@@ -611,6 +675,7 @@ ShellRoot {
             themeReady: root.themeLoaded
             themeRevision: root.themeRevision
             enabled: root.showIdleGreeting
+            flatMode: root.flatMode
             themeFg: root.themeFg
             themeSecond: root.themeSecond
             themeAccent: root.themeAccent
@@ -821,10 +886,13 @@ ShellRoot {
         barMargin: root.barMargin
     }
 
-    HassPopup {
-        id: hassPopup
+    HomePopup {
+        id: homePopup
         screen: root.popupScreen
         hassService: hassService
+        homelabService: homelabService
+        atHome: root.atHome
+        themeUrgent: root.themeUrgent
         themeFg: root.themeFg
         themeBg: root.popupBg
         themeAccent: root.themeAccent

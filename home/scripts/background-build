@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+affinity=()
+if [[ ${1-} == --efficiency ]]; then
+  shift
+  cpus=/sys/devices/cpu_atom/cpus
+  if [[ ! -s $cpus ]]; then
+    printf 'No efficiency CPU list available\n' >&2
+    exit 1
+  fi
+  affinity=(taskset --cpu-list "$(<"$cpus")")
+fi
+if (( $# == 0 )); then
+  printf 'Usage: background-build [--efficiency] COMMAND [ARG ...]\n' >&2
+  exit 2
+fi
+
+exec systemd-run --user --scope --quiet --expand-environment=no \
+  --slice=background.slice --property=IOWeight=10 -- nice -n 10 -- "${affinity[@]}" "$@"

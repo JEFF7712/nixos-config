@@ -160,6 +160,37 @@ class WallpaperLayoutTests(unittest.TestCase):
         text = foreground * 0.72 + backing * 0.28
         self.assertGreaterEqual(float(layout.contrast(text, backing)), 4.5)
 
+    def ink_request(self) -> dict:
+        query = request()
+        query["adaptiveInk"] = True
+        query["candidates"] = [c for c in query["candidates"] if "width2" not in c] + [
+            {"name": "minimal", "width": 448, "height": 248}
+        ]
+        return query
+
+    def test_adaptive_ink_follows_wallpaper_brightness(self) -> None:
+        query = self.ink_request()
+        for fill, dark in (((225, 225, 220), True), ((15, 20, 30), False)):
+            image = Image.new("RGB", (1440, 900), fill)
+            result = layout.choose_ink_layout(image, query)
+            ink = np.array(
+                [int(result["foreground"][i : i + 2], 16) / 255 for i in (1, 3, 5)]
+            )
+            self.assertEqual(float(layout.luminance(ink)) < 0.2, dark)
+            self.assertGreaterEqual(
+                float(layout.contrast(ink, np.array(fill) / 255)), 4.5
+            )
+            self.assertEqual(result["backdropOpacity"], 0)
+            self.assertNotEqual(result["name"], "minimal")
+
+    def test_adaptive_ink_shrinks_to_clock_on_noise(self) -> None:
+        noise = np.random.default_rng(1).integers(0, 256, (30, 48, 3), dtype=np.uint8)
+        image = Image.fromarray(noise).resize((1440, 900), Image.Resampling.NEAREST)
+        query = self.ink_request()
+        result = layout.choose_ink_layout(image, query)
+        self.assertEqual(result["name"], "minimal")
+        self.assert_in_bounds(result, query)
+
     def test_small_and_portrait_screens_fit(self) -> None:
         for width, height in [(640, 480), (900, 1440), (1920, 1080), (3440, 1440)]:
             with self.subTest(width=width, height=height):

@@ -21,6 +21,7 @@ PanelWindow {
     property color themeSecond: "#e8e8e8"
     property color themeAccent: "#ffffff"
     property string barFont: "JetBrainsMono Nerd Font"
+    property bool flatMode: false
     property bool themeReady: false
     property bool enabled: false
     property int themeRevision: 0
@@ -47,7 +48,41 @@ PanelWindow {
         transitionSafetyTimer.stop();
         greetingWindow.awaitingTheme = false;
         greetingWindow.transitioning = false;
-        greetingWindow.pose = placementService.result;
+        greetingWindow.applyPose(placementService.result);
+    }
+
+    // Flat profiles blink between layouts instead of morphing.
+    function applyPose(next) {
+        if (poseSwap.running)
+            poseSwap.pendingPose = next;
+        else if (greetingWindow.flatMode && greetingWindow.motionActive && greetingWindow.pose && next && greetingWindow.pose.name !== next.name) {
+            poseSwap.pendingPose = next;
+            poseSwap.start();
+        } else
+            greetingWindow.pose = next;
+    }
+
+    SequentialAnimation {
+        id: poseSwap
+        property var pendingPose: null
+
+        NumberAnimation {
+            target: contentContainer
+            property: "opacity"
+            to: 0
+            duration: 140
+            easing.type: Easing.OutCubic
+        }
+        ScriptAction {
+            script: greetingWindow.pose = poseSwap.pendingPose
+        }
+        NumberAnimation {
+            target: contentContainer
+            property: "opacity"
+            to: 1
+            duration: 220
+            easing.type: Easing.OutCubic
+        }
     }
 
     onThemeRevisionChanged: greetingWindow.awaitingTheme = false
@@ -98,12 +133,18 @@ PanelWindow {
     property bool dismissed: false
     property bool poseSettled: false
     readonly property bool motionActive: greetingWindow.visible && greetingWindow.poseSettled && fadeRoot.opacity > 0.01
+    readonly property bool poseMotion: greetingWindow.motionActive && !poseSwap.running
     property date now: new Date()
-    readonly property bool compact: !greetingWindow.pose || greetingWindow.pose.name === "compact"
+    readonly property bool compact: !greetingWindow.pose || greetingWindow.pose.name === "compact" || greetingWindow.minimal
+    // Busy wallpapers in flat profiles: only the clock, in the quietest spot.
+    readonly property bool minimal: greetingWindow.pose !== null && greetingWindow.pose.name === "minimal"
     property real compactProgress: greetingWindow.compact ? 1 : 0
     readonly property real compactWidth: 400
-    readonly property real wideClockHeight: 260
-    readonly property real compactClockHeight: 184
+    readonly property real wideClockHeight: greetingWindow.flatMode ? 200 : 260
+    readonly property real compactClockHeight: greetingWindow.flatMode ? 200 : 184
+    readonly property real wideStatsX: greetingWindow.flatMode ? greetingWindow.splitClockWidth + 48 : 600
+    readonly property real wideWidth: greetingWindow.wideStatsX + greetingWindow.compactWidth + 48
+    readonly property real compactGap: greetingWindow.flatMode ? 48 : 24
     readonly property int connectedDeviceCount: bluetoothService.available && bluetoothService.enabled ? bluetoothService.connectedCount : 0
     readonly property int deviceRows: Math.ceil(greetingWindow.connectedDeviceCount / 3)
     readonly property bool batteryShown: !!powerService && powerService.available
@@ -115,6 +156,9 @@ PanelWindow {
     readonly property var nextEvent: calendarFeed && calendarFeed.result && calendarFeed.result.events && calendarFeed.result.events.length > 0 ? calendarFeed.result.events[0] : null
     readonly property var labData: homelabFeed ? homelabFeed.result : null
     readonly property int infoLineCount: greetingWindow.infoLinesFor(greetingWindow.maxAgentLines)
+    // Flat profiles drop the visualizer when there is nothing to visualize.
+    readonly property bool mediaShown: !greetingWindow.flatMode || greetingWindow.infoLineCount === 0 || (mediaService.available && mediaService.title !== "")
+    readonly property real cavaHeight: greetingWindow.flatMode ? 48 : 76
     readonly property real statsHeight: greetingWindow.statsHeightFor(5, true)
     readonly property real bandRestHeight: greetingWindow.statsHeightFor(3, false) - greetingWindow.sysBlock
     readonly property real bandColumnWidth: 400
@@ -134,7 +178,13 @@ PanelWindow {
 
     function statsHeightFor(maxLines, withDevices) {
         const lines = greetingWindow.infoLinesFor(maxLines);
-        return 236 + (greetingWindow.batteryShown ? 40 : 0) + (lines > 0 ? 9 + lines * 34 : 0) + (withDevices && greetingWindow.deviceRows > 0 ? 36 + greetingWindow.deviceRows * 120 + (greetingWindow.deviceRows - 1) * 16 : 0);
+        const battery = greetingWindow.batteryShown ? 40 : 0;
+        if (greetingWindow.flatMode) {
+            const devices = withDevices ? greetingWindow.connectedDeviceCount : 0;
+            const media = greetingWindow.mediaShown ? greetingWindow.cavaHeight + 33 + (lines > 0 ? 9 : 0) : 0;
+            return 121 + battery + media + (lines + devices) * 34;
+        }
+        return 236 + battery + (lines > 0 ? 9 + lines * 34 : 0) + (withDevices && greetingWindow.deviceRows > 0 ? 36 + greetingWindow.deviceRows * 120 + (greetingWindow.deviceRows - 1) * 16 : 0);
     }
     readonly property int sysRowCount: 3 + (greetingWindow.batteryShown ? 1 : 0)
     // CPU/RAM/DSK/BAT rows plus their divider; in split mode they sit under the clock.
@@ -142,11 +192,18 @@ PanelWindow {
     readonly property real sysBlock: greetingWindow.sysHeight + 8
     readonly property real splitClockHeight: greetingWindow.wideClockHeight + 24 + greetingWindow.sysHeight
     readonly property real wideInnerHeight: Math.max(greetingWindow.wideClockHeight, greetingWindow.statsHeight)
-    readonly property real compactInnerHeight: greetingWindow.compactClockHeight + 24 + greetingWindow.statsHeight
-    readonly property var layoutCandidates: [
+    readonly property real compactInnerHeight: greetingWindow.compactClockHeight + greetingWindow.compactGap + greetingWindow.statsHeight
+    readonly property var layoutCandidates: greetingWindow.flatMode ? greetingWindow.fullCandidates.filter(c => c.name !== "split").concat([
+        {
+            name: "minimal",
+            width: greetingWindow.compactWidth + 48,
+            height: greetingWindow.compactClockHeight + 48
+        }
+    ]) : greetingWindow.fullCandidates
+    readonly property var fullCandidates: [
         {
             name: "wide",
-            width: 1048,
+            width: greetingWindow.wideWidth,
             height: greetingWindow.wideInnerHeight + 48
         },
         {
@@ -171,13 +228,13 @@ PanelWindow {
     property real bandProgress: greetingWindow.band ? 1 : 0
 
     Behavior on bandProgress {
-        enabled: greetingWindow.motionActive
+        enabled: greetingWindow.poseMotion
         NumberAnimation {
             duration: greetingWindow.layoutMotionMs
             easing.type: Easing.InOutCubic
         }
     }
-    readonly property real splitClockWidth: 520
+    readonly property real splitClockWidth: greetingWindow.flatMode ? 400 : 520
     readonly property bool split: greetingWindow.pose !== null && greetingWindow.pose.name === "split"
     property real splitProgress: greetingWindow.split ? 1 : 0
     // Last split pose, kept so the panels can animate back together after the layout leaves split.
@@ -192,7 +249,7 @@ PanelWindow {
                 clockY: 0,
                 statsX: 0,
                 statsY: 0,
-                width: 1048,
+                width: greetingWindow.wideWidth,
                 height: greetingWindow.wideInnerHeight + 48
             };
         const s = p.scale;
@@ -214,7 +271,7 @@ PanelWindow {
         target: placementService
         function onResultChanged() {
             if (!greetingWindow.transitioning)
-                greetingWindow.pose = placementService.result;
+                greetingWindow.applyPose(placementService.result);
         }
     }
 
@@ -222,7 +279,7 @@ PanelWindow {
         greetingWindow.splitPose = greetingWindow.pose
 
     Behavior on splitProgress {
-        enabled: greetingWindow.motionActive
+        enabled: greetingWindow.poseMotion
         NumberAnimation {
             duration: greetingWindow.layoutMotionMs
             easing.type: Easing.InOutCubic
@@ -251,14 +308,14 @@ PanelWindow {
         blur: 96
         color: greetingWindow.scrimColor
         opacity: greetingWindow.scrimOpacity
-        visible: opacity > 0.01 && target.visible
+        visible: !greetingWindow.flatMode && opacity > 0.01 && target.visible
     }
 
     property color contentAccent: greetingWindow.pose ? greetingWindow.pose.accent : greetingWindow.themeAccent
     property color contentFg: greetingWindow.pose && greetingWindow.pose.foreground ? greetingWindow.pose.foreground : greetingWindow.themeFg
 
     Behavior on compactProgress {
-        enabled: greetingWindow.motionActive
+        enabled: greetingWindow.poseMotion
         NumberAnimation {
             duration: greetingWindow.layoutMotionMs
             easing.type: Easing.InOutCubic
@@ -290,6 +347,7 @@ PanelWindow {
         candidates: greetingWindow.layoutCandidates
         foreground: greetingWindow.themeFg
         accent: greetingWindow.themeAccent
+        adaptiveInk: greetingWindow.flatMode
         enabled: greetingWindow.enabled && greetingWindow.themeReady
     }
 
@@ -312,9 +370,10 @@ PanelWindow {
         return "nothing playing";
     }
 
+    readonly property bool darkInk: greetingWindow.flatMode && greetingWindow.contentFg.hslLightness < 0.5
     readonly property color okColor: greetingWindow.contentAccent
-    readonly property color warnColor: "#f2c14e"
-    readonly property color badColor: "#ff6b6b"
+    readonly property color warnColor: greetingWindow.darkInk ? "#8a5a00" : "#f2c14e"
+    readonly property color badColor: greetingWindow.darkInk ? "#a31621" : "#ff6b6b"
 
     function shortDuration(seconds) {
         if (seconds <= 0)
@@ -491,10 +550,21 @@ PanelWindow {
     mask: Region {
         item: clockGroup
         Region {
-            item: statsGroup
+            item: greetingWindow.minimal ? null : statsGroup
         }
         Region {
-            item: sysGroup
+            item: greetingWindow.minimal ? null : sysGroup
+        }
+    }
+
+    // One value column for every meter, so flat bars share a right edge.
+    TextMetrics {
+        id: valueMetrics
+        text: greetingWindow.batteryShown ? greetingWindow.batteryValue : "00.0G"
+        font {
+            family: greetingWindow.barFont
+            pixelSize: 13
+            weight: Font.Medium
         }
     }
 
@@ -528,8 +598,8 @@ PanelWindow {
             anchors.verticalCenter: parent.verticalCenter
             anchors.leftMargin: 12
             anchors.rightMargin: 12
-            height: 5
-            radius: 2
+            height: greetingWindow.flatMode ? 6 : 5
+            radius: greetingWindow.flatMode ? 0 : 2
             color: Qt.rgba(greetingWindow.contentFg.r, greetingWindow.contentFg.g, greetingWindow.contentFg.b, 0.16)
 
             Rectangle {
@@ -552,6 +622,8 @@ PanelWindow {
             id: rowValue
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
+            width: greetingWindow.flatMode ? Math.max(implicitWidth, Math.ceil(valueMetrics.advanceWidth)) : implicitWidth
+            horizontalAlignment: Text.AlignRight
             text: rowRoot.value
             color: greetingWindow.contentFg
             font {
@@ -599,7 +671,7 @@ PanelWindow {
             anchors.verticalCenter: parent.verticalCenter
             width: 8
             height: 8
-            radius: 4
+            radius: greetingWindow.flatMode ? 0 : 4
             visible: lineRoot.dotVisible
             color: lineRoot.dotFilled ? lineRoot.dotColor : "transparent"
             border.width: lineRoot.dotFilled ? 0 : 1.5
@@ -682,7 +754,7 @@ PanelWindow {
         opacity: greetingWindow.visible && !greetingWindow.dismissed ? 1 : 0
         Behavior on opacity {
             NumberAnimation {
-                duration: 900
+                duration: greetingWindow.flatMode ? 260 : 900
                 easing.type: Easing.OutCubic
             }
         }
@@ -694,13 +766,13 @@ PanelWindow {
             x: greetingWindow.pose ? (greetingWindow.split ? greetingWindow.splitGeom.left : greetingWindow.pose.x) : 24
             y: greetingWindow.pose ? (greetingWindow.split ? greetingWindow.splitGeom.top : greetingWindow.pose.y) : 24
             readonly property real bp: greetingWindow.bandProgress
-            width: (1 - sp - bp) * (1048 + (greetingWindow.compactWidth + 48 - 1048) * u) + sp * greetingWindow.splitGeom.width + bp * (greetingWindow.bandWidth + 48)
+            width: (1 - sp - bp) * (greetingWindow.wideWidth + (greetingWindow.compactWidth + 48 - greetingWindow.wideWidth) * u) + sp * greetingWindow.splitGeom.width + bp * (greetingWindow.bandWidth + 48)
             height: (1 - sp - bp) * (greetingWindow.wideInnerHeight + (greetingWindow.compactInnerHeight - greetingWindow.wideInnerHeight) * u + 48) + sp * greetingWindow.splitGeom.height + bp * (greetingWindow.bandHeight + 48)
             scale: greetingWindow.pose ? greetingWindow.pose.scale : 1
             transformOrigin: Item.TopLeft
 
             Behavior on x {
-                enabled: greetingWindow.motionActive
+                enabled: greetingWindow.poseMotion
                 NumberAnimation {
                     duration: greetingWindow.layoutMotionMs
                     easing.type: Easing.InOutCubic
@@ -708,7 +780,7 @@ PanelWindow {
             }
 
             Behavior on y {
-                enabled: greetingWindow.motionActive
+                enabled: greetingWindow.poseMotion
                 NumberAnimation {
                     duration: greetingWindow.layoutMotionMs
                     easing.type: Easing.InOutCubic
@@ -716,7 +788,7 @@ PanelWindow {
             }
 
             Behavior on scale {
-                enabled: greetingWindow.motionActive
+                enabled: greetingWindow.poseMotion
                 NumberAnimation {
                     duration: greetingWindow.layoutMotionMs
                     easing.type: Easing.InOutCubic
@@ -750,20 +822,21 @@ PanelWindow {
                 Item {
                     id: clockGroup
                     readonly property real u: greetingWindow.compactProgress
+                    readonly property real typeU: greetingWindow.flatMode ? 0 : u
                     readonly property real wideY: (greetingWindow.wideInnerHeight - greetingWindow.wideClockHeight) / 2
 
                     readonly property real sp: greetingWindow.splitProgress
                     x: sp * greetingWindow.splitGeom.clockX
-                    width: 520 + (greetingWindow.compactWidth - 520) * u
+                    width: greetingWindow.splitClockWidth + (greetingWindow.compactWidth - greetingWindow.splitClockWidth) * u
                     height: greetingWindow.wideClockHeight + (greetingWindow.compactClockHeight - greetingWindow.wideClockHeight) * u
                     readonly property real bp: greetingWindow.bandProgress
                     y: (1 - sp - bp) * (1 - u) * (1 - u) * wideY + sp * greetingWindow.splitGeom.clockY
 
                     Row {
                         id: timeRow
-                        x: -9 * scale
+                        x: (greetingWindow.flatMode ? -6 : -9) * scale
                         spacing: 18
-                        scale: 1 + (84 / 132 - 1) * clockGroup.u
+                        scale: 1 + (84 / 132 - 1) * clockGroup.typeU
                         transformOrigin: Item.TopLeft
 
                         Text {
@@ -773,8 +846,8 @@ PanelWindow {
                             renderType: Text.CurveRendering
                             font {
                                 family: greetingWindow.barFont
-                                pixelSize: 132
-                                weight: Font.Light
+                                pixelSize: greetingWindow.flatMode ? 96 : 132
+                                weight: greetingWindow.flatMode ? Font.Medium : Font.Light
                                 letterSpacing: 2
                             }
                         }
@@ -782,17 +855,17 @@ PanelWindow {
                         Text {
                             id: ampmText
                             anchors.bottom: parent.bottom
-                            anchors.bottomMargin: 30
+                            anchors.bottomMargin: greetingWindow.flatMode ? 22 : 30
                             text: greetingWindow.clockParts(greetingWindow.now).ap
                             color: greetingWindow.contentFg
                             opacity: 0.78
                             renderType: Text.CurveRendering
-                            scale: 1 + ((15 / 19) / (84 / 132) - 1) * clockGroup.u
+                            scale: 1 + ((15 / 19) / (84 / 132) - 1) * clockGroup.typeU
                             transformOrigin: Item.BottomLeft
 
                             font {
                                 family: greetingWindow.barFont
-                                pixelSize: 19
+                                pixelSize: greetingWindow.flatMode ? 15 : 19
                                 weight: Font.Medium
                                 letterSpacing: 3
                             }
@@ -801,8 +874,8 @@ PanelWindow {
 
                     Text {
                         id: clockDate
-                        y: timeRow.height * timeRow.scale - (18 - 6 * clockGroup.u)
-                        scale: 1 + (14 / 16 - 1) * clockGroup.u
+                        y: timeRow.height * timeRow.scale - ((greetingWindow.flatMode ? 12 : 18) - 6 * clockGroup.typeU)
+                        scale: 1 + (14 / 16 - 1) * clockGroup.typeU
                         transformOrigin: Item.TopLeft
                         text: greetingWindow.clockParts(greetingWindow.now).date
                         color: greetingWindow.contentFg
@@ -811,7 +884,7 @@ PanelWindow {
 
                         font {
                             family: greetingWindow.barFont
-                            pixelSize: 16
+                            pixelSize: greetingWindow.flatMode ? 14 : 16
                             weight: Font.Medium
                             letterSpacing: 2.5
                         }
@@ -819,9 +892,9 @@ PanelWindow {
 
                     Row {
                         id: greetingRow
-                        y: timeRow.height * timeRow.scale + clockDate.height * clockDate.scale + (22 - 8 * clockGroup.u)
+                        y: timeRow.height * timeRow.scale + clockDate.height * clockDate.scale + (22 - 8 * clockGroup.typeU)
                         spacing: 10
-                        scale: 1 + (22 / 28 - 1) * clockGroup.u
+                        scale: 1 + (22 / 28 - 1) * clockGroup.typeU
                         transformOrigin: Item.TopLeft
 
                         Text {
@@ -831,7 +904,7 @@ PanelWindow {
                             renderType: Text.CurveRendering
                             font {
                                 family: greetingWindow.barFont
-                                pixelSize: 28
+                                pixelSize: greetingWindow.flatMode ? 20 : 28
                                 weight: Font.Normal
                                 letterSpacing: 1.5
                             }
@@ -843,7 +916,7 @@ PanelWindow {
                             renderType: Text.CurveRendering
                             font {
                                 family: greetingWindow.barFont
-                                pixelSize: 28
+                                pixelSize: greetingWindow.flatMode ? 20 : 28
                                 weight: Font.Normal
                                 letterSpacing: 1.5
                             }
@@ -855,13 +928,14 @@ PanelWindow {
                     id: statsAnchor
                     readonly property real u: greetingWindow.compactProgress
                     readonly property real wideY: (greetingWindow.wideInnerHeight - greetingWindow.statsHeight) / 2
-                    readonly property real compactY: greetingWindow.compactClockHeight + 24
-                    x: (1 - u) * (600 + 580 * u)
+                    readonly property real compactY: greetingWindow.compactClockHeight + greetingWindow.compactGap
+                    x: (1 - u) * (greetingWindow.wideStatsX + 580 * u)
                     y: (1 - u) * wideY + u * compactY + 208 * u * (1 - u)
                 }
 
                 Column {
                     id: sysGroup
+                    visible: !greetingWindow.minimal
                     readonly property real sp: greetingWindow.splitProgress
                     readonly property real bp: greetingWindow.bandProgress
                     x: (1 - sp - bp) * statsAnchor.x + sp * greetingWindow.splitGeom.clockX + bp * (greetingWindow.splitClockWidth + greetingWindow.bandGap)
@@ -905,6 +979,7 @@ PanelWindow {
 
                 Column {
                     id: statsGroup
+                    visible: !greetingWindow.minimal
                     readonly property real sp: greetingWindow.splitProgress
                     readonly property real bp: greetingWindow.bandProgress
                     x: (1 - sp - bp) * statsAnchor.x + sp * greetingWindow.splitGeom.statsX + bp * (greetingWindow.splitClockWidth + greetingWindow.bandGap * 2 + greetingWindow.bandColumnWidth)
@@ -914,23 +989,24 @@ PanelWindow {
                     spacing: 8
 
                     Item {
+                        visible: greetingWindow.mediaShown
                         width: parent.width
-                        height: 76
+                        height: greetingWindow.cavaHeight
 
                         Row {
                             anchors.bottom: parent.bottom
                             anchors.horizontalCenter: parent.horizontalCenter
-                            height: 76
-                            spacing: 6
+                            height: greetingWindow.cavaHeight
+                            spacing: greetingWindow.flatMode ? 3 : 6
                             opacity: greetingWindow.cavaService.values.length > 0 ? 1 : 0.3
                             Repeater {
                                 model: Math.max(12, greetingWindow.cavaService.values.length)
                                 delegate: Rectangle {
                                     readonly property int barValue: index < greetingWindow.cavaService.values.length ? greetingWindow.cavaService.values[index] : 0
-                                    width: (400 - 11 * 6) / 12
-                                    radius: 3
+                                    width: (400 - 11 * (greetingWindow.flatMode ? 3 : 6)) / 12
+                                    radius: greetingWindow.flatMode ? 0 : 3
                                     anchors.bottom: parent.bottom
-                                    height: Math.max(4, Math.min(76, (barValue / 100) * 76))
+                                    height: Math.max(greetingWindow.flatMode ? 2 : 4, Math.min(greetingWindow.cavaHeight, (barValue / 100) * greetingWindow.cavaHeight))
                                     color: greetingWindow.contentAccent
                                     Behavior on height {
                                         NumberAnimation {
@@ -944,20 +1020,21 @@ PanelWindow {
                     }
 
                     Text {
+                        visible: greetingWindow.mediaShown
                         width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
+                        horizontalAlignment: greetingWindow.flatMode ? Text.AlignLeft : Text.AlignHCenter
                         text: greetingWindow.trackLine
                         color: Qt.rgba(greetingWindow.contentFg.r, greetingWindow.contentFg.g, greetingWindow.contentFg.b, 0.78)
                         elide: Text.ElideRight
                         font {
                             family: greetingWindow.barFont
                             pixelSize: 13
-                            italic: true
+                            italic: !greetingWindow.flatMode
                         }
                     }
 
                     Rectangle {
-                        visible: greetingWindow.infoLineCount > 0
+                        visible: greetingWindow.infoLineCount > 0 && greetingWindow.mediaShown
                         width: parent.width
                         height: 1
                         color: Qt.rgba(greetingWindow.contentFg.r, greetingWindow.contentFg.g, greetingWindow.contentFg.b, 0.18)
@@ -1003,8 +1080,22 @@ PanelWindow {
                         secondary: "+" + greetingWindow.agentOverflow + " more"
                     }
 
+                    Repeater {
+                        model: greetingWindow.flatMode && !greetingWindow.band ? deviceTiles.connectedDevices : []
+
+                        delegate: InfoLine {
+                            required property var modelData
+                            required property int index
+                            label: index === 0 ? "DEV" : ""
+                            dotVisible: false
+                            primary: modelData.name
+                            trailing: modelData.batteryPercent >= 0 ? modelData.batteryPercent + "%" : ""
+                        }
+                    }
+
                     BluetoothDevices {
-                        visible: connectedDevices.length > 0 && !greetingWindow.band
+                        id: deviceTiles
+                        visible: connectedDevices.length > 0 && !greetingWindow.band && !greetingWindow.flatMode
                         width: parent.width
                         topPadding: 8
                         bluetoothService: greetingWindow.bluetoothService

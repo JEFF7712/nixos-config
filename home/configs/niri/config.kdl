@@ -1,6 +1,7 @@
 // --- Startup ---
 spawn-at-startup "xwayland-satellite"
 spawn-at-startup "switch-profile" "--startup"
+spawn-sh-at-startup "systemd-run --user --collect --unit=niri-panel-refresh --property=PartOf=graphical-session.target --property=Restart=on-failure --setenv=NIRI_SOCKET bash ~/.config/niri/panel-refresh"
 
 screenshot-path "~/media/images/screenshots/ss-%Y-%m-%d-%H-%M-%S.png"
 
