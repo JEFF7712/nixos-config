@@ -17,7 +17,7 @@ import numpy as np
 from numpy.typing import NDArray
 from PIL import Image, ImageOps
 
-VERSION = 17
+VERSION = 19
 CLEAR_EDGE_DENSITY = 0.025
 CLEAR_COLOR_SPREAD = 0.04
 # The gap between split panels must be this much busier than the panels themselves.
@@ -207,6 +207,134 @@ def centered_layout(request: dict[str, Any]) -> dict[str, Any]:
         "y": (height - candidate["height"] * scale) / 2,
         "scale": scale,
         "placement": "centered",
+    }
+
+
+# Adaptive ink: how much of a full layout may sit on detail or low contrast before
+# the greeting shrinks to the clock alone.
+INK_MAX_FAIL = 0.06
+INK_MAX_EDGES = 0.16
+# Saturated mid-tones (a flat red) cannot reach 4.5 with either ink; accept less there
+# only when the area is nearly free of detail.
+INK_SOFT_CONTRAST = 3.2
+INK_SOFT_MAX_EDGES = 0.03
+INK_TEXT_ALPHA = 0.8
+
+
+def tinted_ink(mean: RGB, dark: bool) -> RGB:
+    """Near-black or near-white carrying the hue of the wallpaper behind it."""
+    if dark:
+        return mean / max(float(mean.max()), 1e-3) * 0.13
+    return 1 - (1 - mean / max(float(mean.max()), 1e-3)) * 0.12
+
+
+def choose_ink_layout(
+    image: Image.Image, request: dict[str, Any], overrides: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Place bare text on the wallpaper, choosing dark or light ink per region."""
+    width, height = float(request["width"]), float(request["height"])
+    overrides = overrides or {}
+    preference = overrides.get("prefer", "auto")
+    sample = image.copy()
+    sample.thumbnail((320, 320), Image.Resampling.LANCZOS)
+    rgb = np.asarray(sample, dtype=float) / 255
+    gy, gx = np.gradient(luminance(rgb))
+    edges = integral(np.minimum(1, np.hypot(gx, gy) * 12))
+    channels = [integral(rgb[:, :, c]) for c in range(3)]
+    fails = {}
+    for dark in (True, False):
+        ink = np.full(3, 0.08 if dark else 0.96)
+        ratio = contrast(ink * INK_TEXT_ALPHA + rgb * (1 - INK_TEXT_ALPHA), rgb)
+        for level in (4.5, INK_SOFT_CONTRAST):
+            fails[dark, level] = integral((ratio < level).astype(float))
+    margin = min(36.0, width * 0.03, height * 0.04)
+    target_x = {"left": 0.2, "right": 0.8}.get(preference, 0.5)
+    target_y = {"top": 0.2, "bottom": 0.8}.get(preference, 0.45)
+    pull = 0.15 if preference == "auto" else 2.0
+
+    def search(
+        candidates: list[dict[str, Any]], level: float, max_edges: float | None
+    ) -> dict[str, Any] | None:
+        best, best_score = None, float("inf")
+        for candidate in candidates:
+            cw, ch = float(candidate["width"]), float(candidate["height"])
+            fit = min(1.0, (width - 2 * margin) / cw, (height - 2 * margin) / ch)
+            for scale in (fit, fit * 0.9, fit * 0.8):
+                w, h = cw * scale, ch * scale
+                for x, y in itertools.product(
+                    np.linspace(margin, width - w - margin, 25),
+                    np.linspace(margin, height - h - margin, 17),
+                ):
+                    box = (
+                        int(x / width * sample.width),
+                        int(y / height * sample.height),
+                        min(sample.width, int(np.ceil((x + w) / width * sample.width))),
+                        min(
+                            sample.height,
+                            int(np.ceil((y + h) / height * sample.height)),
+                        ),
+                    )
+                    detail = mean_region(edges, box)
+                    dark = mean_region(fails[True, level], box) <= mean_region(
+                        fails[False, level], box
+                    )
+                    fail = mean_region(fails[dark, level], box)
+                    if max_edges is not None and (
+                        fail > INK_MAX_FAIL or detail > max_edges
+                    ):
+                        continue
+                    score = (
+                        fail * 6
+                        + detail * 8
+                        + (fit - scale) * 1.5
+                        + (((x + w / 2) / width - target_x) ** 2) * pull
+                        + (((y + h / 2) / height - target_y) ** 2) * pull
+                    )
+                    for ax, ay, aw, ah in overrides.get("avoid", []):
+                        overlap = max(
+                            0, min(x + w, (ax + aw) * width) - max(x, ax * width)
+                        ) * max(0, min(y + h, (ay + ah) * height) - max(y, ay * height))
+                        score += overlap / (w * h) * 100
+                    if score < best_score:
+                        best_score = score
+                        best = {
+                            "name": candidate["name"],
+                            "x": round(float(x), 2),
+                            "y": round(float(y), 2),
+                            "scale": round(scale, 5),
+                            "width": cw,
+                            "height": ch,
+                            "placement": "minimal" if max_edges is None else "clear",
+                            "_box": box,
+                            "_dark": dark,
+                        }
+        return best
+
+    full = [
+        c for c in request["candidates"] if "width2" not in c and c["name"] != "minimal"
+    ]
+    minimal = [c for c in request["candidates"] if c["name"] == "minimal"]
+    result = (
+        search(full, 4.5, INK_MAX_EDGES)
+        or search(full, INK_SOFT_CONTRAST, INK_SOFT_MAX_EDGES)
+        or search(minimal or full, INK_SOFT_CONTRAST, None)
+    )
+    assert result is not None
+    box, dark = result.pop("_box"), result.pop("_dark")
+    mean = np.array([mean_region(channel, box) for channel in channels])
+    ink = tinted_ink(mean, dark)
+    accent = np.array(request.get("accent", ink), dtype=float)
+    for amount in np.linspace(0, 1, 21):
+        adjusted = accent * (1 - amount) + ink * amount
+        if float(contrast(adjusted, mean)) >= 4.5:
+            break
+    return {
+        **result,
+        "backdropOpacity": 0,
+        "backdropColor": hex_color(np.ones(3) if dark else np.zeros(3)),
+        "foreground": hex_color(ink),
+        "accent": hex_color(adjusted),
+        "available": True,
     }
 
 
@@ -571,6 +699,9 @@ def choose_layout(
 
 def fallback(request: dict[str, Any]) -> dict[str, Any]:
     foreground, accent, backing = readable_colors(request)
+    minimal = [c for c in request["candidates"] if c["name"] == "minimal"]
+    if minimal:
+        request = {**request, "candidates": minimal}
     return {
         **centered_layout(request),
         "backdropOpacity": 1,
@@ -679,7 +810,8 @@ def analyse(request: dict[str, Any]) -> dict[str, Any]:
         fill,
         color,
     )
-    result = choose_layout(image, request, overrides)
+    choose = choose_ink_layout if request.get("adaptiveInk") else choose_layout
+    result = choose(image, request, overrides)
     result["wallpaper"] = str(path)
     try:
         cache_dir.mkdir(parents=True, exist_ok=True)

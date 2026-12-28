@@ -11,6 +11,8 @@ Scope {
     required property var candidates
     property color foreground: "#ffffff"
     property color accent: "#ffffff"
+    // Choose dark or light ink per region instead of keeping the theme polarity.
+    property bool adaptiveInk: false
     property bool enabled: false
     // Incoming wallpaper from the transition stamp; empty means ask awww.
     property string wallpaper: ""
@@ -30,6 +32,7 @@ Scope {
         width: root.viewportWidth,
         height: root.viewportHeight,
         candidates: root.candidates,
+        adaptiveInk: root.adaptiveInk,
         foreground: [root.foreground.r, root.foreground.g, root.foreground.b],
         accent: [root.accent.r, root.accent.g, root.accent.b]
     })
@@ -42,7 +45,7 @@ Scope {
     }
 
     function fallbackPose(): var {
-        const candidate = root.candidates.find(c => c.name === "compact") || root.candidates[0];
+        const candidate = root.candidates.find(c => c.name === "minimal") || root.candidates.find(c => c.name === "compact") || root.candidates[0];
         const scale = Math.max(0.01, Math.min(1, (root.viewportWidth - 48) / candidate.width, (root.viewportHeight - 48) / candidate.height));
         const lightText = root.foreground.r + root.foreground.g + root.foreground.b > 1.5;
         return {

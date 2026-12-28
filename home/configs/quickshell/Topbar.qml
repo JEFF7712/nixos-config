@@ -52,6 +52,9 @@ PanelWindow {
     property bool showSystem: true
     property bool showTray: true
     property bool showHass: true
+    property bool atHome: false
+    property bool homeModuleShown: false
+    signal homeRefreshRequested
     property string barFont: "JetBrainsMono Nerd Font"
     // Proportional NF icons draw past 1em; AlignHCenter parks them. Mono keeps ink in-cell.
     property string iconFont: "Symbols Nerd Font Mono"
@@ -298,50 +301,6 @@ PanelWindow {
 
     function hassConnected() {
         return topbarWindow.hassService && topbarWindow.hassService.phase === "connected";
-    }
-
-    readonly property bool onHomeNetwork: {
-        if (!topbarWindow.networkService)
-            return false;
-
-        const activeSsid = topbarWindow.networkService.activeSsid;
-        const wiredConnected = topbarWindow.networkService.wiredConnected;
-
-        if (topbarWindow.networkService.vpnConnected)
-            return true;
-
-        if (activeSsid === "JSR")
-            return true;
-
-        const wiredList = topbarWindow.networkService.wiredConnections;
-        if (wiredConnected && wiredList) {
-            for (let i = 0; i < wiredList.count; i++) {
-                const conn = wiredList.get(i);
-                if (conn && conn.active) {
-                    const name = (conn.name || "").toLowerCase();
-                    if (name.includes("opnsense"))
-                        return true;
-                }
-            }
-        }
-
-        if (topbarWindow.hassService && topbarWindow.hassService.trustedNetwork) {
-            const trusted = topbarWindow.hassService.trustedNetwork.split(",").map(s => s.trim().toLowerCase()).filter(s => s.length > 0);
-            if (activeSsid && trusted.includes(activeSsid.toLowerCase()))
-                return true;
-            if (wiredConnected && wiredList) {
-                for (let i = 0; i < wiredList.count; i++) {
-                    const conn = wiredList.get(i);
-                    if (conn && conn.active) {
-                        const name = (conn.name || "").toLowerCase();
-                        if (trusted.includes(name))
-                            return true;
-                    }
-                }
-            }
-        }
-
-        return false;
     }
 
     WlrLayershell.namespace: "quickshell-topbar"
@@ -602,16 +561,16 @@ PanelWindow {
             StatPill {
                 id: hassPill
                 open: topbarWindow.openPopup === "home"
-                tip: topbarWindow.hassConnected() ? "Home Assistant" : "Home Assistant, offline"
+                tip: !topbarWindow.atHome ? "Homelab" : topbarWindow.hassConnected() ? "Home" : "Home, Home Assistant offline"
                 hint: "right-click to refresh"
-                dim: !topbarWindow.hassConnected()
-                visible: topbarWindow.showHass && topbarWindow.onHomeNetwork
+                dim: topbarWindow.atHome && !topbarWindow.hassConnected()
+                visible: topbarWindow.showHass && topbarWindow.homeModuleShown
                 icon: "󰋜"
                 value: ""
                 tint: topbarWindow.themeAccent
                 onActivated: topbarWindow.hassClicked(topbarWindow.pillCenterX(hassPill))
                 onHovered: topbarWindow.hassHovered(topbarWindow.pillCenterX(hassPill))
-                onRightClicked: topbarWindow.hassService.refresh()
+                onRightClicked: topbarWindow.homeRefreshRequested()
             }
             StatPill {
                 id: systemPill
@@ -812,7 +771,7 @@ PanelWindow {
                         color: topbarWindow.iconOnlyHover ? (mediaMouse.containsMouse ? topbarWindow.themeAccent : topbarWindow.fgAlpha(0.5)) : (mediaMouse.containsMouse ? mediaPill.tint : topbarWindow.fgAlpha(0.75))
                         font {
                             family: topbarWindow.iconFont
-                            pixelSize: 12
+                            pixelSize: 11
                         }
                         Behavior on color {
                             ColorAnimation {
@@ -1002,8 +961,8 @@ PanelWindow {
         id: trayRoot
         required property var modelData
 
-        width: 16
-        height: 16
+        width: 14
+        height: 14
 
         readonly property var trayItem: trayRoot.modelData
         readonly property string tip: trayRoot.trayItem ? (trayRoot.trayItem.tooltipTitle || trayRoot.trayItem.title || trayRoot.trayItem.id || "") : ""
@@ -1025,7 +984,7 @@ PanelWindow {
             id: trayGlyph
             anchors.fill: parent
             source: topbarWindow.trayIconSource(trayRoot.trayItem ? trayRoot.trayItem.icon : "")
-            implicitSize: 16
+            implicitSize: 14
             mipmap: true
             opacity: trayRoot.hovered ? 1.0 : (topbarWindow.iconOnlyHover ? 0.55 : 0.82)
             scale: {
@@ -1353,7 +1312,7 @@ PanelWindow {
                             color: statIconBox.iconColor
                             font {
                                 family: topbarWindow.iconFont
-                                pixelSize: 13
+                                pixelSize: 11
                             }
                             Behavior on color {
                                 ColorAnimation {
@@ -1367,8 +1326,8 @@ PanelWindow {
                             id: statIconImage
                             visible: false
                             anchors.centerIn: parent
-                            width: 14
-                            height: 14
+                            width: 12
+                            height: 12
                             source: statRoot.iconSource
                             fillMode: Image.PreserveAspectFit
                             sourceSize.width: 64

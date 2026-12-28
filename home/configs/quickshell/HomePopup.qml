@@ -3,9 +3,14 @@ import "services" as Services
 
 InfoPopup {
     id: root
-    title: "HOME ASSISTANT"
+    title: showHomelab ? "HOMELAB" : "HOME ASSISTANT"
 
     required property QtObject hassService
+    required property Services.HomelabService homelabService
+    // Home Assistant controls only make sense on site; the homelab works remotely too.
+    property bool atHome: false
+    readonly property bool showHomelab: homelabService.reachable
+    property color themeUrgent: "#f2a19a"
 
     property color themeSecond: "#e8e8e8"
 
@@ -17,7 +22,7 @@ InfoPopup {
 
     Services.MatrixService {
         id: matrix
-        active: root.shown
+        active: root.shown && root.atHome
     }
 
     ListModel {
@@ -85,7 +90,9 @@ InfoPopup {
     }
 
     onShownChanged: {
-        if (!root.shown) {
+        if (root.shown) {
+            root.homelabService.refresh();
+        } else {
             root.settingsOpen = false;
             root.browseOpen = false;
             root.browseFilter = "";
@@ -121,204 +128,133 @@ InfoPopup {
         return hassService.baseUrl;
     }
 
-    Item {
+    HomelabSection {
+        visible: root.showHomelab
         width: parent.width
-        height: 40
-
-        Column {
-            anchors.left: parent.left
-            anchors.right: statusButtons.left
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.rightMargin: 8
-            spacing: 2
-
-            Text {
-                width: parent.width
-                text: root.statusText().toUpperCase()
-                color: root.hassService && root.hassService.phase === "connected" ? root.themeAccent : root.themeFg
-                font {
-                    family: root.barFont
-                    pixelSize: 12
-                    weight: Font.Medium
-                }
-                elide: Text.ElideRight
-            }
-
-            Text {
-                width: parent.width
-                text: root.statusDetail()
-                visible: text !== ""
-                color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.55)
-                font {
-                    family: root.barFont
-                    pixelSize: 10
-                }
-                elide: Text.ElideRight
-            }
-        }
-
-        Row {
-            id: statusButtons
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 6
-
-            HassButton {
-                width: 64
-                label: "refresh"
-                themeFg: root.themeFg
-                themeAccent: root.themeAccent
-                pillBg: root.pillBg
-                pillBorder: root.pillBorder
-                flatMode: root.flatMode
-                onActivated: root.hassService.refresh()
-            }
-
-            HassButton {
-                width: 72
-                label: "devices"
-                active: root.browseOpen
-                themeFg: root.themeFg
-                themeAccent: root.themeAccent
-                pillBg: root.pillBg
-                pillBorder: root.pillBorder
-                flatMode: root.flatMode
-                onActivated: {
-                    if (root.browseOpen) {
-                        root.browseOpen = false;
-                    } else {
-                        root.openBrowse();
-                    }
-                }
-            }
-
-            HassButton {
-                width: 64
-                label: root.settingsOpen ? "done" : "setup"
-                active: root.settingsOpen
-                themeFg: root.themeFg
-                themeAccent: root.themeAccent
-                pillBg: root.pillBg
-                pillBorder: root.pillBorder
-                flatMode: root.flatMode
-                onActivated: {
-                    root.settingsOpen = !root.settingsOpen;
-                    root.browseOpen = false;
-                }
-            }
-        }
+        homelabService: root.homelabService
+        active: root.shown
+        themeFg: root.themeFg
+        themeAccent: root.themeAccent
+        themeUrgent: root.themeUrgent
+        barFont: root.barFont
     }
 
-    Rectangle {
+    Column {
+        visible: root.showHomelab && root.atHome
         width: parent.width
-        height: 1
-        color: root.dividerColor
-    }
-
-    Row {
-        visible: !root.settingsOpen && !root.browseOpen && root.hassService && root.hassService.tabs.length > 1
-        width: parent.width
-        height: visible ? 30 : 0
+        topPadding: 6
         spacing: 6
 
-        Repeater {
-            model: root.hassService ? root.hassService.tabs : []
-
-            HassButton {
-                property var tab: modelData
-                width: Math.max(64, tabLabel.implicitWidth + 20)
-                label: ""
-                active: root.hassService.effectiveTab === tab.id
-                themeFg: root.themeFg
-                themeAccent: root.themeAccent
-                pillBg: root.pillBg
-                pillBorder: root.pillBorder
-                flatMode: root.flatMode
-                onActivated: root.hassService.setActiveTab(tab.id)
-
-                Text {
-                    id: tabLabel
-                    anchors.centerIn: parent
-                    visible: false
-                    text: tab.title
-                }
-
-                Text {
-                    anchors.centerIn: parent
-                    text: tab.title.toUpperCase()
-                    color: parent.active ? parent.themeAccent : Qt.rgba(parent.themeFg.r, parent.themeFg.g, parent.themeFg.b, 0.75)
-                    font {
-                        family: root.barFont
-                        pixelSize: 11
-                        weight: parent.active ? Font.Medium : Font.Normal
-                    }
-                }
+        Text {
+            text: "HOME ASSISTANT"
+            color: root.themeAccent
+            opacity: 0.7
+            font {
+                family: root.barFont
+                pixelSize: 10
+                letterSpacing: 1.6
+                weight: Font.Medium
             }
+        }
+
+        Rectangle {
+            width: parent.width
+            height: 1
+            color: root.dividerColor
         }
     }
 
     Column {
-        visible: !root.settingsOpen && !root.browseOpen
+        visible: root.atHome
         width: parent.width
-        spacing: 2
-
-        Text {
-            visible: root.hassService && !root.hassService.configured
-            width: parent.width
-            text: "No Home Assistant connection yet. Open setup, paste the instance URL and a long-lived access token."
-            wrapMode: Text.WordWrap
-            color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.6)
-            font {
-                family: root.barFont
-                pixelSize: 11
-            }
-        }
-
-        Text {
-            visible: root.hassService && root.hassService.configured && root.hassService.rows.count === 0
-            width: parent.width
-            text: root.hassService && root.hassService.phase === "connected" ? "Connected, but this tab is empty. Star devices from another tab." : "Waiting for Home Assistant…"
-            wrapMode: Text.WordWrap
-            color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.6)
-            font {
-                family: root.barFont
-                pixelSize: 11
-            }
-        }
-
-        Repeater {
-            model: root.hassService ? root.hassService.rows : null
-
-            HassRow {
-                width: parent.width
-                hassService: root.hassService
-                themeFg: root.themeFg
-                themeAccent: root.themeAccent
-                themeSecond: root.themeSecond
-                pillBg: root.pillBg
-                pillBorder: root.pillBorder
-                flatMode: root.flatMode
-                entityId: model.entityId
-                rowName: model.name
-                rowSubtitle: model.subtitle
-                rowBadge: model.badge
-                glyph: model.icon
-                domain: model.domain
-                control: model.control
-                rowKind: model.rowKind
-                controlEntityId: model.controlEntityId
-                isOn: model.isOn
-                pending: model.pending
-                expandable: model.expandable
-                available: model.available
-                expanded: root.expandedEntityId === model.entityId
-                onToggleExpand: root.expandedEntityId = root.expandedEntityId === model.entityId ? "" : model.entityId
-            }
-        }
+        spacing: 4
 
         Item {
             width: parent.width
-            height: 4
+            height: 40
+
+            Column {
+                anchors.left: parent.left
+                anchors.right: statusButtons.left
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.rightMargin: 8
+                spacing: 2
+
+                Text {
+                    width: parent.width
+                    text: root.statusText().toUpperCase()
+                    color: root.hassService && root.hassService.phase === "connected" ? root.themeAccent : root.themeFg
+                    font {
+                        family: root.barFont
+                        pixelSize: 12
+                        weight: Font.Medium
+                    }
+                    elide: Text.ElideRight
+                }
+
+                Text {
+                    width: parent.width
+                    text: root.statusDetail()
+                    visible: text !== ""
+                    color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.55)
+                    font {
+                        family: root.barFont
+                        pixelSize: 10
+                    }
+                    elide: Text.ElideRight
+                }
+            }
+
+            Row {
+                id: statusButtons
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
+
+                HassButton {
+                    width: 64
+                    label: "refresh"
+                    themeFg: root.themeFg
+                    themeAccent: root.themeAccent
+                    pillBg: root.pillBg
+                    pillBorder: root.pillBorder
+                    flatMode: root.flatMode
+                    onActivated: root.hassService.refresh()
+                }
+
+                HassButton {
+                    width: 72
+                    label: "devices"
+                    active: root.browseOpen
+                    themeFg: root.themeFg
+                    themeAccent: root.themeAccent
+                    pillBg: root.pillBg
+                    pillBorder: root.pillBorder
+                    flatMode: root.flatMode
+                    onActivated: {
+                        if (root.browseOpen) {
+                            root.browseOpen = false;
+                        } else {
+                            root.openBrowse();
+                        }
+                    }
+                }
+
+                HassButton {
+                    width: 64
+                    label: root.settingsOpen ? "done" : "setup"
+                    active: root.settingsOpen
+                    themeFg: root.themeFg
+                    themeAccent: root.themeAccent
+                    pillBg: root.pillBg
+                    pillBorder: root.pillBorder
+                    flatMode: root.flatMode
+                    onActivated: {
+                        root.settingsOpen = !root.settingsOpen;
+                        root.browseOpen = false;
+                    }
+                }
+            }
         }
 
         Rectangle {
@@ -327,209 +263,82 @@ InfoPopup {
             color: root.dividerColor
         }
 
-        Item {
+        Row {
+            visible: !root.settingsOpen && !root.browseOpen && root.hassService && root.hassService.tabs.length > 1
             width: parent.width
-            height: 2
-        }
+            height: visible ? 30 : 0
+            spacing: 6
 
-        Rectangle {
-            id: matrixCard
-            width: parent.width
-            implicitHeight: matrixCardContent.implicitHeight + 16
-            radius: root.flatMode ? 0 : 8
-            color: "transparent"
-            border.width: root.flatMode ? 0 : 1
-            border.color: matrix.streaming ? Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.4) : root.pillBorder
+            Repeater {
+                model: root.hassService ? root.hassService.tabs : []
 
-            Column {
-                id: matrixCardContent
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: 8
-                spacing: 6
+                HassButton {
+                    property var tab: modelData
+                    width: Math.max(64, tabLabel.implicitWidth + 20)
+                    label: ""
+                    active: root.hassService.effectiveTab === tab.id
+                    themeFg: root.themeFg
+                    themeAccent: root.themeAccent
+                    pillBg: root.pillBg
+                    pillBorder: root.pillBorder
+                    flatMode: root.flatMode
+                    onActivated: root.hassService.setActiveTab(tab.id)
 
-                Item {
-                    width: parent.width
-                    height: 28
-
-                    Column {
-                        anchors.left: parent.left
-                        anchors.right: matrixToggleBtn.left
-                        anchors.rightMargin: 6
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 2
-
-                        Row {
-                            spacing: 6
-                            Rectangle {
-                                width: 6
-                                height: 6
-                                radius: 3
-                                anchors.verticalCenter: parent.verticalCenter
-                                color: matrix.streaming ? root.themeAccent : ((matrix.ledfxRunning || matrix.prismRunning) ? Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.5) : Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.3))
-                            }
-                            Text {
-                                text: "MATRIX MUSIC SYNC"
-                                color: root.themeFg
-                                font {
-                                    family: root.barFont
-                                    pixelSize: 11
-                                    weight: Font.Medium
-                                }
-                            }
-                        }
-
-                        Text {
-                            text: matrix.streaming ? (matrix.prismRunning ? "Prism WebGL Active (8080) • Streaming" : "Streaming to Pico W (10.0.20.136)") : (matrix.prismRunning ? "Prism ready (8080) • Click Start" : (matrix.ledfxRunning ? "LedFx ready • Click Start" : "Offline • Cluster fallback active"))
-                            color: matrix.streaming ? root.themeAccent : Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.5)
-                            font {
-                                family: root.barFont
-                                pixelSize: 9
-                            }
-                            elide: Text.ElideRight
-                            width: parent.width
-                        }
+                    Text {
+                        id: tabLabel
+                        anchors.centerIn: parent
+                        visible: false
+                        text: tab.title
                     }
 
-                    HassButton {
-                        id: matrixToggleBtn
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 62
-                        height: 26
-                        label: matrix.streaming ? "STOP" : "START"
-                        active: matrix.streaming
-                        enabled: !matrix.busy
-                        themeFg: root.themeFg
-                        themeAccent: root.themeAccent
-                        pillBg: root.pillBg
-                        pillBorder: root.pillBorder
-                        flatMode: root.flatMode
-                        onActivated: {
-                            if (matrix.streaming) {
-                                matrix.run(["stop"]);
-                            } else {
-                                matrix.run(["start", matrix.input]);
-                            }
+                    Text {
+                        anchors.centerIn: parent
+                        text: tab.title.toUpperCase()
+                        color: parent.active ? parent.themeAccent : Qt.rgba(parent.themeFg.r, parent.themeFg.g, parent.themeFg.b, 0.75)
+                        font {
+                            family: root.barFont
+                            pixelSize: 11
+                            weight: parent.active ? Font.Medium : Font.Normal
                         }
                     }
                 }
-
-                Rectangle {
-                    width: parent.width
-                    height: 1
-                    color: root.dividerColor
-                }
-
-                Row {
-                    width: parent.width
-                    height: 26
-                    spacing: 4
-
-                    HassButton {
-                        width: Math.floor((parent.width - 12) / 4)
-                        height: 26
-                        label: "🎵 MUSIC"
-                        active: matrix.input === "music"
-                        enabled: !matrix.busy
-                        themeFg: root.themeFg
-                        themeAccent: root.themeAccent
-                        pillBg: root.pillBg
-                        pillBorder: root.pillBorder
-                        flatMode: root.flatMode
-                        onActivated: matrix.run(["input", "music"])
-                    }
-
-                    HassButton {
-                        width: Math.floor((parent.width - 12) / 4)
-                        height: 26
-                        label: "🎙 MIC"
-                        active: matrix.input === "mic"
-                        enabled: !matrix.busy
-                        themeFg: root.themeFg
-                        themeAccent: root.themeAccent
-                        pillBg: root.pillBg
-                        pillBorder: root.pillBorder
-                        flatMode: root.flatMode
-                        onActivated: matrix.run(["input", "mic"])
-                    }
-
-                    HassButton {
-                        width: Math.floor((parent.width - 12) / 4)
-                        height: 26
-                        label: "LEDFX"
-                        active: matrix.ledfxRunning
-                        enabled: !matrix.busy
-                        themeFg: root.themeFg
-                        themeAccent: root.themeAccent
-                        pillBg: root.pillBg
-                        pillBorder: root.pillBorder
-                        flatMode: root.flatMode
-                        onActivated: matrix.run(["open-ui"])
-                    }
-
-                    HassButton {
-                        width: Math.floor((parent.width - 12) / 4)
-                        height: 26
-                        label: "PRISM"
-                        active: matrix.prismRunning
-                        enabled: !matrix.busy
-                        themeFg: root.themeFg
-                        themeAccent: root.themeAccent
-                        pillBg: root.pillBg
-                        pillBorder: root.pillBorder
-                        flatMode: root.flatMode
-                        onActivated: matrix.run(["prism-ui"])
-                    }
-                }
-            }
-        }
-    }
-
-    Column {
-        visible: root.browseOpen && !root.settingsOpen
-        width: parent.width
-        spacing: 8
-
-        HassField {
-            title: "filter (star to add to favorites)"
-            initial: ""
-            showing: root.browseOpen
-            themeFg: root.themeFg
-            pillBg: root.pillBg
-            pillBorder: root.pillBorder
-            flatMode: root.flatMode
-            onTextEdited: value => {
-                root.browseFilter = value;
-                root.refreshBrowse();
-            }
-            onAccepted: value => {
-                root.browseFilter = value;
-                root.refreshBrowse();
-            }
-        }
-
-        Text {
-            width: parent.width
-            text: root.browseTotal + (root.browseTotal === 1 ? " device" : " devices") + (root.browseTotal > browseModel.count ? ", first " + browseModel.count + " shown — refine the filter" : "")
-            color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.55)
-            font {
-                family: root.barFont
-                pixelSize: 10
             }
         }
 
         Column {
+            visible: !root.settingsOpen && !root.browseOpen
             width: parent.width
             spacing: 2
 
+            Text {
+                visible: root.hassService && !root.hassService.configured
+                width: parent.width
+                text: "No Home Assistant connection yet. Open setup, paste the instance URL and a long-lived access token."
+                wrapMode: Text.WordWrap
+                color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.6)
+                font {
+                    family: root.barFont
+                    pixelSize: 11
+                }
+            }
+
+            Text {
+                visible: root.hassService && root.hassService.configured && root.hassService.rows.count === 0
+                width: parent.width
+                text: root.hassService && root.hassService.phase === "connected" ? "Connected, but this tab is empty. Star devices from another tab." : "Waiting for Home Assistant…"
+                wrapMode: Text.WordWrap
+                color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.6)
+                font {
+                    family: root.barFont
+                    pixelSize: 11
+                }
+            }
+
             Repeater {
-                model: browseModel
+                model: root.hassService ? root.hassService.rows : null
 
                 HassRow {
                     width: parent.width
-                    unrestricted: true
                     hassService: root.hassService
                     themeFg: root.themeFg
                     themeAccent: root.themeAccent
@@ -554,139 +363,379 @@ InfoPopup {
                     onToggleExpand: root.expandedEntityId = root.expandedEntityId === model.entityId ? "" : model.entityId
                 }
             }
-        }
-    }
 
-    Column {
-        visible: root.settingsOpen
-        width: parent.width
-        spacing: 8
+            Item {
+                width: parent.width
+                height: 4
+            }
 
-        Text {
-            width: parent.width
-            text: "CONNECTION"
-            color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.55)
-            font {
-                family: root.barFont
-                pixelSize: 11
-                weight: Font.Medium
+            Rectangle {
+                width: parent.width
+                height: 1
+                color: root.dividerColor
+            }
+
+            Item {
+                width: parent.width
+                height: 2
+            }
+
+            Rectangle {
+                id: matrixCard
+                width: parent.width
+                implicitHeight: matrixCardContent.implicitHeight + 16
+                radius: root.flatMode ? 0 : 8
+                color: "transparent"
+                border.width: root.flatMode ? 0 : 1
+                border.color: matrix.streaming ? Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.4) : root.pillBorder
+
+                Column {
+                    id: matrixCardContent
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: 8
+                    spacing: 6
+
+                    Item {
+                        width: parent.width
+                        height: 28
+
+                        Column {
+                            anchors.left: parent.left
+                            anchors.right: matrixToggleBtn.left
+                            anchors.rightMargin: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 2
+
+                            Row {
+                                spacing: 6
+                                Rectangle {
+                                    width: 6
+                                    height: 6
+                                    radius: 3
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: matrix.streaming ? root.themeAccent : ((matrix.ledfxRunning || matrix.prismRunning) ? Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.5) : Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.3))
+                                }
+                                Text {
+                                    text: "MATRIX MUSIC SYNC"
+                                    color: root.themeFg
+                                    font {
+                                        family: root.barFont
+                                        pixelSize: 11
+                                        weight: Font.Medium
+                                    }
+                                }
+                            }
+
+                            Text {
+                                text: matrix.streaming ? (matrix.prismRunning ? "Prism WebGL Active (8080) • Streaming" : "Streaming to Pico W (10.0.20.136)") : (matrix.prismRunning ? "Prism ready (8080) • Click Start" : (matrix.ledfxRunning ? "LedFx ready • Click Start" : "Offline • Cluster fallback active"))
+                                color: matrix.streaming ? root.themeAccent : Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.5)
+                                font {
+                                    family: root.barFont
+                                    pixelSize: 9
+                                }
+                                elide: Text.ElideRight
+                                width: parent.width
+                            }
+                        }
+
+                        HassButton {
+                            id: matrixToggleBtn
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 62
+                            height: 26
+                            label: matrix.streaming ? "STOP" : "START"
+                            active: matrix.streaming
+                            enabled: !matrix.busy
+                            themeFg: root.themeFg
+                            themeAccent: root.themeAccent
+                            pillBg: root.pillBg
+                            pillBorder: root.pillBorder
+                            flatMode: root.flatMode
+                            onActivated: {
+                                if (matrix.streaming) {
+                                    matrix.run(["stop"]);
+                                } else {
+                                    matrix.run(["start", matrix.input]);
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: parent.width
+                        height: 1
+                        color: root.dividerColor
+                    }
+
+                    Row {
+                        width: parent.width
+                        height: 26
+                        spacing: 4
+
+                        HassButton {
+                            width: Math.floor((parent.width - 12) / 4)
+                            height: 26
+                            label: "🎵 MUSIC"
+                            active: matrix.input === "music"
+                            enabled: !matrix.busy
+                            themeFg: root.themeFg
+                            themeAccent: root.themeAccent
+                            pillBg: root.pillBg
+                            pillBorder: root.pillBorder
+                            flatMode: root.flatMode
+                            onActivated: matrix.run(["input", "music"])
+                        }
+
+                        HassButton {
+                            width: Math.floor((parent.width - 12) / 4)
+                            height: 26
+                            label: "🎙 MIC"
+                            active: matrix.input === "mic"
+                            enabled: !matrix.busy
+                            themeFg: root.themeFg
+                            themeAccent: root.themeAccent
+                            pillBg: root.pillBg
+                            pillBorder: root.pillBorder
+                            flatMode: root.flatMode
+                            onActivated: matrix.run(["input", "mic"])
+                        }
+
+                        HassButton {
+                            width: Math.floor((parent.width - 12) / 4)
+                            height: 26
+                            label: "LEDFX"
+                            active: matrix.ledfxRunning
+                            enabled: !matrix.busy
+                            themeFg: root.themeFg
+                            themeAccent: root.themeAccent
+                            pillBg: root.pillBg
+                            pillBorder: root.pillBorder
+                            flatMode: root.flatMode
+                            onActivated: matrix.run(["open-ui"])
+                        }
+
+                        HassButton {
+                            width: Math.floor((parent.width - 12) / 4)
+                            height: 26
+                            label: "PRISM"
+                            active: matrix.prismRunning
+                            enabled: !matrix.busy
+                            themeFg: root.themeFg
+                            themeAccent: root.themeAccent
+                            pillBg: root.pillBg
+                            pillBorder: root.pillBorder
+                            flatMode: root.flatMode
+                            onActivated: matrix.run(["prism-ui"])
+                        }
+                    }
+                }
             }
         }
 
-        HassField {
-            title: "instance url"
-            initial: root.hassService ? root.hassService.baseUrl : ""
-            showing: root.settingsOpen
-            themeFg: root.themeFg
-            pillBg: root.pillBg
-            pillBorder: root.pillBorder
-            flatMode: root.flatMode
-            onAccepted: value => root.hassService.saveConfig({
-                    baseUrl: value
-                })
-        }
+        Column {
+            visible: root.browseOpen && !root.settingsOpen
+            width: parent.width
+            spacing: 8
 
-        HassField {
-            id: tokenField
-            title: "access token (stored in keyring, never on disk)"
-            secret: true
-            showing: root.settingsOpen
-            themeFg: root.themeFg
-            pillBg: root.pillBg
-            pillBorder: root.pillBorder
-            flatMode: root.flatMode
-            onAccepted: value => {
-                if (root.hassService.applyConnection(root.hassService.baseUrl, root.hassService.localUrl, root.hassService.trustedNetwork, value, false))
-                    tokenField.clearText();
+            HassField {
+                title: "filter (star to add to favorites)"
+                initial: ""
+                showing: root.browseOpen
+                themeFg: root.themeFg
+                pillBg: root.pillBg
+                pillBorder: root.pillBorder
+                flatMode: root.flatMode
+                onTextEdited: value => {
+                    root.browseFilter = value;
+                    root.refreshBrowse();
+                }
+                onAccepted: value => {
+                    root.browseFilter = value;
+                    root.refreshBrowse();
+                }
+            }
+
+            Text {
+                width: parent.width
+                text: root.browseTotal + (root.browseTotal === 1 ? " device" : " devices") + (root.browseTotal > browseModel.count ? ", first " + browseModel.count + " shown — refine the filter" : "")
+                color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.55)
+                font {
+                    family: root.barFont
+                    pixelSize: 10
+                }
+            }
+
+            Column {
+                width: parent.width
+                spacing: 2
+
+                Repeater {
+                    model: browseModel
+
+                    HassRow {
+                        width: parent.width
+                        unrestricted: true
+                        hassService: root.hassService
+                        themeFg: root.themeFg
+                        themeAccent: root.themeAccent
+                        themeSecond: root.themeSecond
+                        pillBg: root.pillBg
+                        pillBorder: root.pillBorder
+                        flatMode: root.flatMode
+                        entityId: model.entityId
+                        rowName: model.name
+                        rowSubtitle: model.subtitle
+                        rowBadge: model.badge
+                        glyph: model.icon
+                        domain: model.domain
+                        control: model.control
+                        rowKind: model.rowKind
+                        controlEntityId: model.controlEntityId
+                        isOn: model.isOn
+                        pending: model.pending
+                        expandable: model.expandable
+                        available: model.available
+                        expanded: root.expandedEntityId === model.entityId
+                        onToggleExpand: root.expandedEntityId = root.expandedEntityId === model.entityId ? "" : model.entityId
+                    }
+                }
             }
         }
 
-        HassField {
-            title: "local network url (optional)"
-            initial: root.hassService ? root.hassService.localUrl : ""
-            showing: root.settingsOpen
-            themeFg: root.themeFg
-            pillBg: root.pillBg
-            pillBorder: root.pillBorder
-            flatMode: root.flatMode
-            onAccepted: value => root.hassService.saveConfig({
-                    localUrl: value
-                })
-        }
-
-        HassField {
-            title: "trusted wifi network (optional)"
-            initial: root.hassService ? root.hassService.trustedNetwork : ""
-            showing: root.settingsOpen
-            themeFg: root.themeFg
-            pillBg: root.pillBg
-            pillBorder: root.pillBorder
-            flatMode: root.flatMode
-            onAccepted: value => root.hassService.saveConfig({
-                    trustedNetwork: value
-                })
-        }
-
-        Row {
+        Column {
+            visible: root.settingsOpen
             width: parent.width
-            spacing: 6
+            spacing: 8
+
+            Text {
+                width: parent.width
+                text: "CONNECTION"
+                color: Qt.rgba(root.themeFg.r, root.themeFg.g, root.themeFg.b, 0.55)
+                font {
+                    family: root.barFont
+                    pixelSize: 11
+                    weight: Font.Medium
+                }
+            }
+
+            HassField {
+                title: "instance url"
+                initial: root.hassService ? root.hassService.baseUrl : ""
+                showing: root.settingsOpen
+                themeFg: root.themeFg
+                pillBg: root.pillBg
+                pillBorder: root.pillBorder
+                flatMode: root.flatMode
+                onAccepted: value => root.hassService.saveConfig({
+                        baseUrl: value
+                    })
+            }
+
+            HassField {
+                id: tokenField
+                title: "access token (stored in keyring, never on disk)"
+                secret: true
+                showing: root.settingsOpen
+                themeFg: root.themeFg
+                pillBg: root.pillBg
+                pillBorder: root.pillBorder
+                flatMode: root.flatMode
+                onAccepted: value => {
+                    if (root.hassService.applyConnection(root.hassService.baseUrl, root.hassService.localUrl, root.hassService.trustedNetwork, value, false))
+                        tokenField.clearText();
+                }
+            }
+
+            HassField {
+                title: "local network url (optional)"
+                initial: root.hassService ? root.hassService.localUrl : ""
+                showing: root.settingsOpen
+                themeFg: root.themeFg
+                pillBg: root.pillBg
+                pillBorder: root.pillBorder
+                flatMode: root.flatMode
+                onAccepted: value => root.hassService.saveConfig({
+                        localUrl: value
+                    })
+            }
+
+            HassField {
+                title: "trusted wifi network (optional)"
+                initial: root.hassService ? root.hassService.trustedNetwork : ""
+                showing: root.settingsOpen
+                themeFg: root.themeFg
+                pillBg: root.pillBg
+                pillBorder: root.pillBorder
+                flatMode: root.flatMode
+                onAccepted: value => root.hassService.saveConfig({
+                        trustedNetwork: value
+                    })
+            }
+
+            Row {
+                width: parent.width
+                spacing: 6
+
+                HassButton {
+                    width: 96
+                    label: "connect"
+                    active: true
+                    themeFg: root.themeFg
+                    themeAccent: root.themeAccent
+                    pillBg: root.pillBg
+                    pillBorder: root.pillBorder
+                    flatMode: root.flatMode
+                    onActivated: root.hassService.applyConnection(root.hassService.baseUrl, root.hassService.localUrl, root.hassService.trustedNetwork, "", false)
+                }
+
+                HassButton {
+                    width: 72
+                    label: "retry"
+                    themeFg: root.themeFg
+                    themeAccent: root.themeAccent
+                    pillBg: root.pillBg
+                    pillBorder: root.pillBorder
+                    flatMode: root.flatMode
+                    onActivated: root.hassService.retryConnection()
+                }
+
+                HassButton {
+                    width: 72
+                    label: "demo"
+                    active: root.hassService && root.hassService.demoMode
+                    themeFg: root.themeFg
+                    themeAccent: root.themeAccent
+                    pillBg: root.pillBg
+                    pillBorder: root.pillBorder
+                    flatMode: root.flatMode
+                    onActivated: root.hassService.setDemoMode(!root.hassService.demoMode)
+                }
+            }
 
             HassButton {
-                width: 96
-                label: "connect"
-                active: true
+                width: parent.width
+                label: "remove connection"
                 themeFg: root.themeFg
                 themeAccent: root.themeAccent
                 pillBg: root.pillBg
                 pillBorder: root.pillBorder
                 flatMode: root.flatMode
-                onActivated: root.hassService.applyConnection(root.hassService.baseUrl, root.hassService.localUrl, root.hassService.trustedNetwork, "", false)
+                onActivated: root.hassService.removeConnection()
             }
 
-            HassButton {
-                width: 72
-                label: "retry"
-                themeFg: root.themeFg
-                themeAccent: root.themeAccent
-                pillBg: root.pillBg
-                pillBorder: root.pillBorder
-                flatMode: root.flatMode
-                onActivated: root.hassService.retryConnection()
-            }
-
-            HassButton {
-                width: 72
-                label: "demo"
-                active: root.hassService && root.hassService.demoMode
-                themeFg: root.themeFg
-                themeAccent: root.themeAccent
-                pillBg: root.pillBg
-                pillBorder: root.pillBorder
-                flatMode: root.flatMode
-                onActivated: root.hassService.setDemoMode(!root.hassService.demoMode)
-            }
-        }
-
-        HassButton {
-            width: parent.width
-            label: "remove connection"
-            themeFg: root.themeFg
-            themeAccent: root.themeAccent
-            pillBg: root.pillBg
-            pillBorder: root.pillBorder
-            flatMode: root.flatMode
-            onActivated: root.hassService.removeConnection()
-        }
-
-        Text {
-            visible: root.hassService && root.hassService.lastError !== "" && root.hassService.phase === "error"
-            width: parent.width
-            text: root.hassService ? root.hassService.lastError : ""
-            wrapMode: Text.WordWrap
-            color: Qt.rgba(1, 0.45, 0.4, 0.9)
-            font {
-                family: root.barFont
-                pixelSize: 11
+            Text {
+                visible: root.hassService && root.hassService.lastError !== "" && root.hassService.phase === "error"
+                width: parent.width
+                text: root.hassService ? root.hassService.lastError : ""
+                wrapMode: Text.WordWrap
+                color: Qt.rgba(1, 0.45, 0.4, 0.9)
+                font {
+                    family: root.barFont
+                    pixelSize: 11
+                }
             }
         }
     }

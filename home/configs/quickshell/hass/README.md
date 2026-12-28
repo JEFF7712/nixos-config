@@ -9,7 +9,7 @@ as `pkgs/hass-bridge`) and the pure state modules (`Service.qml`,
 `CredentialManager.qml`) are used as-is. The Omarchy shell UI
 (`Panel.qml`, `Settings.qml`, `SettingsEntityRow.qml`,
 `EntityRow.qml`, `RoomReadingsCard.qml`, `controls/`) is NOT used; the bar
-renders `../HassPopup.qml` instead, in this repo's popup style.
+renders `../HomePopup.qml` instead, in this repo's popup style.
 
 NixOS adaptations:
 
