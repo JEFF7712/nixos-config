@@ -363,6 +363,7 @@
   ];
 
   security.pam.services = {
+    login.howdy.enable = false;
     hyprlock = {
       howdy.enable = false;
       allowNullPassword = false;
