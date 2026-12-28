@@ -7,6 +7,11 @@
 
 let
   cfg = config.workstation;
+  # Codex Voice embeds ALSA and looks up its config at the upstream path.
+  voiceAlsa = pkgs.writeText "codex-voice-alsa.conf" ''
+    pcm.!default { type pipewire }
+    pcm_type.pipewire { lib "${pkgs.pipewire}/lib/alsa-lib/libasound_module_pcm_pipewire.so" }
+  '';
 in
 {
   options.workstation.enable =
@@ -58,6 +63,7 @@ in
     };
 
     systemd.tmpfiles.rules = [
+      "L+ /usr/share/alsa/alsa.conf - - - - ${voiceAlsa}"
       "e /home/rupan/media/images/screenshots - - - 30d"
     ];
 
