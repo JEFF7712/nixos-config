@@ -866,11 +866,11 @@
         "systems": "systems_8"
       },
       "locked": {
-        "lastModified": 1798406645,
-        "narHash": "sha256-BsEAN3wZfxZgj7udYf+6woH9yB7QxO+jRDTMPjx7TYw=",
+        "lastModified": 1798431584,
+        "narHash": "sha256-J2tTnOhIxEk021mAranxNY6mC247Y0NgMwEJjRXYt94=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "cd84787edc07d98f2dac4ac0e922853d86765628",
+        "rev": "9380e09375d8979d0f10c3f59be29fc4bc6ce946",
         "type": "github"
       },
       "original": {
