@@ -28,9 +28,8 @@ in
       autoGenerateKeys.enable = true;
       autoEnrollKeys.enable = true;
 
-      # Each generation has normal and performance UKIs. systemd-pcrlock
-      # refuses policies with more than eight variants, so cap at four.
-      configurationLimit = lib.mkIf measured (lib.mkForce 4);
+      # Two current UKIs plus two older three-UKI generations fit pcrlock's eight slots.
+      configurationLimit = lib.mkIf measured (lib.mkForce 3);
       measuredBoot = lib.mkIf measured {
         enable = true;
         # 0 firmware, 4 bootloader+UKI, 7 SB state. 1/2/3 are flaky.

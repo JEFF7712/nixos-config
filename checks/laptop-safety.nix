@@ -60,7 +60,10 @@ assert
   builtins.match ".*/numberpad.py up5401ea /var/lib/asus-numberpad-driver/" numberpadService.serviceConfig.ExecStart
   != null;
 assert builtins.elem "i915" config.boot.initrd.kernelModules;
-assert config.boot.lanzaboote.configurationLimit <= 4;
+assert config.boot.lanzaboote.configurationLimit <= 3;
+assert config.hardware.nvidia.powerManagement.finegrained;
+assert builtins.attrNames config.specialisation == [ "performance" ];
+assert !config.specialisation.performance.configuration.hardware.nvidia.powerManagement.finegrained;
 assert userServices ? system-update-failure-notify;
 assert userTimers ? system-update-failure-notify;
 assert userTimers.system-update-failure-notify.Install.WantedBy == [ "graphical-session.target" ];
