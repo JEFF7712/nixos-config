@@ -197,6 +197,7 @@ binds {
     Mod+Ctrl+H repeat=false hotkey-overlay-title="Bar: Home" { spawn "bar-popup" "home"; }
     Mod+G hotkey-overlay-title="Toggle Focus/Performance Mode" { spawn "toggle-focus"; }
     Mod+Alt+V { spawn "folio-menu" "clipboard"; }
+    Mod+Ctrl+V repeat=false hotkey-overlay-title="Toggle Dictation" { spawn "voxtype" "record" "toggle"; }
     Mod+R { spawn "random-wallpaper"; }
     Mod+O {spawn "obsidian"; }
     Mod+D { spawn "vesktop"; }

@@ -13,6 +13,68 @@
     inputs.stasis.homeModules.default
   ];
 
+  services.voxtype = {
+    enable = true;
+    package = pkgs.voxtype.override { onnxSupport = true; };
+    environment = {
+      RUST_LOG = "warn";
+      VOXTYPE_OSD_QML_PATH = toString (
+        pkgs.runCommand "voxtype-shell" { } ''
+          cp -r ${config.services.voxtype.package.src}/quickshell "$out"
+          chmod u+w "$out"
+          cp --remove-destination ${../configs/voxtype/OsdSurface.qml} "$out/OsdSurface.qml"
+        ''
+      );
+      PATH = lib.makeBinPath [
+        pkgs.coreutils
+        pkgs.which
+        pkgs.quickshell
+        config.services.voxtype.package
+      ];
+    };
+    settings = {
+      engine = "parakeet";
+      state_file = "auto";
+      hotkey.enabled = false;
+      osd = {
+        enabled = true;
+        frontend = "quickshell";
+      };
+      audio.max_duration_secs = 180;
+      parakeet.model =
+        let
+          fetch =
+            file: hash:
+            pkgs.fetchurl {
+              url = "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx/resolve/13288b36e8b7a7e90d46f10cae60d9c5ec7b1d45/${file}";
+              inherit hash;
+            };
+          files = {
+            "config.json" = fetch "config.json" "sha256-6qtSAAm5cvsnii7NrbgGYQMarH0UzaiyO2qJ7v4d3Rw=";
+            "vocab.txt" = fetch "vocab.txt" "sha256-7BgrcN1CETr/bFNyx1ysWMlSRD6yIyL1e71/U5d9SX0=";
+            "encoder-model.onnx" =
+              fetch "encoder-model.int8.onnx" "sha256-SqB4AAspfnayYg0dB77Psf1hKXGEX9Pif8yjXpEU2J0=";
+            "decoder_joint-model.onnx" =
+              fetch "decoder_joint-model.int8.onnx" "sha256-CX1sZWq0DSZrgDDDaaTYNpNMt/Oq6nuIJ6N3hKG27hk=";
+          };
+        in
+        toString (pkgs.linkFarm "parakeet-tdt-0.6b-v2-int8" files);
+      output = {
+        mode = "type";
+        pre_type_delay_ms = 150;
+        notification.on_transcription = false;
+      };
+      text.replacements = {
+        "nix os" = "NixOS";
+        "nicks os" = "NixOS";
+        "kubernetes" = "Kubernetes";
+        "git ops" = "GitOps";
+        "nix agent" = "nix-agent";
+        "pod agent" = "pod-agent";
+      };
+    };
+  };
+
   services.stasis = {
     enable = true;
     # Stasis PATH is only this list; missing `stasis` made lid-close inhibit a
