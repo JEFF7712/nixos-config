@@ -114,11 +114,11 @@ def canary():
         ):
             probes["resume"] = int(sleep[1]) > 0 and probes["niri"] and probes["audio"]
     gpu = read("/sys/bus/pci/devices/0000:01:00.0/power/runtime_status")
-    trial = Path("/run/booted-system/etc/zenbook-rtd3").exists()
+    rtd3 = read("/sys/module/nvidia/parameters/NVreg_DynamicPowerManagement") == "2"
     boot = read("/proc/sys/kernel/random/boot_id")
     result = read(state / "rtd3.json")
-    previous = json.loads(result) if result and trial else {}
-    tested = trial and previous.get("boot") == boot
+    previous = json.loads(result) if result and rtd3 else {}
+    tested = rtd3 and previous.get("boot") == boot
     if tested:
         probes["prime"] = previous["prime"]
         if gpu == "suspended" and previous["prime"] and not previous["returned"]:
@@ -126,12 +126,12 @@ def canary():
             save("rtd3.json", previous)
         probes["rtd3"] = previous["returned"] or None
     elif on_ac() and (
-        (trial and not reboot and gpu == "suspended") or (not trial and gpu == "active")
+        (rtd3 and not reboot and gpu == "suspended") or (not rtd3 and gpu == "active")
     ):
         probes["prime"] = bool(run("nvidia-smi", "-L")) and "NVIDIA" in run(
             "nvidia-offload", "glxinfo", "-B"
         )
-        if trial:
+        if rtd3:
             save(
                 "rtd3.json", {"boot": boot, "prime": probes["prime"], "returned": False}
             )
@@ -151,7 +151,7 @@ def canary():
         "network": mode,
         "reboot_pending": reboot,
         "gpu_runtime": gpu,
-        "rtd3_trial": trial,
+        "rtd3_enabled": rtd3,
         "probes": probes,
     }
     save("canary.json", report)
