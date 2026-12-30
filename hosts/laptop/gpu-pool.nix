@@ -5,6 +5,9 @@
   ...
 }:
 let
+  # A job's own logind idle inhibitor must not suppress input detection.
+  idle = pkgs.swayidle.override { systemdSupport = false; };
+  hint = "${pkgs.systemd}/bin/busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session SetIdleHint b";
   # homelab 09730a2c, gitops/gpu-hub/app/gpu_pool_cli.py
   source = ../../vendor/gpu-pool/gpu_pool_cli.py;
   cli = pkgs.writeShellScriptBin "gpu-pool" ''
@@ -42,7 +45,9 @@ lib.mkIf config.nvidia.enable {
     partOf = [ "graphical-session.target" ];
     after = [ "graphical-session-pre.target" ];
     serviceConfig = {
-      ExecStart = "${pkgs.swayidle}/bin/swayidle -w idlehint 60";
+      ExecStartPre = "${hint} false";
+      ExecStart = "${idle}/bin/swayidle -w timeout 60 '${hint} true' resume '${hint} false'";
+      ExecStopPost = "${hint} false";
       Restart = "on-failure";
     };
   };
