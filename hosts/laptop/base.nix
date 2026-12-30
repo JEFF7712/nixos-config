@@ -438,10 +438,7 @@
   # below must match the live server key configured in the homelab repo.
   # Distinguish lookups behind the shared NetBird gateway.
   nix.settings.user-agent-suffix = "mobile";
-  nix.settings.extra-substituters = [
-    "https://nix.rupan.dev"
-    "https://vicinae.cachix.org"
-  ];
+  nix.settings.extra-substituters = [ "https://nix.rupan.dev" ];
   nix.settings.trusted-substituters = [ "https://nix.rupan.dev?priority=50" ];
   nix.extraOptions = "!include /run/laptop-network/nix.conf";
   systemd.timers.laptop-network = {
@@ -472,13 +469,12 @@
         remote) lab=https://nix.rupan.dev?priority=50 ;;
         *) lab="" ;;
       esac
-      printf 'substituters = https://cache.nixos.org/ %s https://vicinae.cachix.org\n' "$lab" > "$RUNTIME_DIRECTORY/next"
+      printf 'substituters = https://cache.nixos.org/%s\n' "''${lab:+ $lab}" > "$RUNTIME_DIRECTORY/next"
       mv "$RUNTIME_DIRECTORY/next" "$RUNTIME_DIRECTORY/nix.conf"
     '';
   };
   nix.settings.extra-trusted-public-keys = [
     "homelab-niks3-1:LXFpoJ6mA2PYYca5dMeXCu+I2Qqt6i8WeOlh5qTUhec="
-    "vicinae.cachix.org-1:1kDrfienkGHPYbkpNj1mWTr7Fm1+zcenzgTizIcI3oc="
   ];
   # direnv has no stdin to answer the interactive y/N prompt, so it hangs.
   nix.settings.accept-flake-config = true;
