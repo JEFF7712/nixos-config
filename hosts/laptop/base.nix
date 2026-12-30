@@ -476,6 +476,12 @@
   nix.settings.extra-trusted-public-keys = [
     "homelab-niks3-1:LXFpoJ6mA2PYYca5dMeXCu+I2Qqt6i8WeOlh5qTUhec="
   ];
+  # Flakes such as the homelab devShell propose substituters and keys via
+  # nixConfig; those are restricted settings and need a trusted user.
+  nix.settings.trusted-users = [
+    "root"
+    "@wheel"
+  ];
   # direnv has no stdin to answer the interactive y/N prompt, so it hangs.
   nix.settings.accept-flake-config = true;
 
