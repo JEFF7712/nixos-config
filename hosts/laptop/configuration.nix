@@ -11,6 +11,7 @@
     ./hardware-configuration.nix
     ./disko.nix
     ./base.nix
+    ./gpu-pool.nix
   ]
   ++ lib.optional (builtins.pathExists ./resume-offset.nix) ./resume-offset.nix;
 
