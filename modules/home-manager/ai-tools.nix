@@ -53,6 +53,11 @@
         ]
         ++ [ antigravityCli ];
 
+      xdg.mimeApps.defaultApplications = lib.mkIf config.ai-tools.desktop {
+        "x-scheme-handler/t3code" = "t3code.desktop";
+        "x-scheme-handler/t3code-dev" = "t3code.desktop";
+      };
+
       xdg.configFile."rtk/config.toml".text = ''
         # RTK config. Partial - unspecified sections use built-in defaults.
 
