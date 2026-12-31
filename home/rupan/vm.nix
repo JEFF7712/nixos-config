@@ -3,9 +3,12 @@
   imports = [
     ../../modules/home-manager/ai-tools.nix
     ../../modules/home-manager/agent-browser.nix
+    ../../modules/home-manager/agent-config.nix
+    ../../modules/home-manager/t3.nix
   ];
 
   agent-browser.enable = true;
+  agentConfig.enable = true;
 
   home = {
     username = "developer";
@@ -14,6 +17,7 @@
     sessionVariables.EDITOR = "nvim";
     packages = with pkgs; [
       git
+      gpu-pool-cli
       gh
       neovim
       ripgrep
