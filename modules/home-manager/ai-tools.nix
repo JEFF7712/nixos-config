@@ -31,6 +31,7 @@
       home.packages =
         (with pkgs; [
           mcp-nixos
+          mosh
           poppler-utils
           pandoc
           file
