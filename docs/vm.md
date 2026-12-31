@@ -152,3 +152,21 @@ main checkout. This retains the activation lock and cascade guard and uses the
 guest's one-build/two-core limits. It does not restart the guest.
 The guest's developer account has administrative access within this VM only.
 No unattended update service or laptop deployment branch controls this host.
+
+## T3 Code and GPU jobs
+
+Home Manager runs the pinned T3 server on loopback, port 3774 on the VM
+and 3773 on the laptop. The laptop forwards 3774 over the existing vm SSH
+alias. Keep the desktop's embedded environment disabled when using these
+services. Use NixOS to update the server and desktop together. T3 account
+links, project data and provider credentials remain in the user's home.
+Check both endpoints after a switch and check T3 Connect separately.
+
+For shared repositories use repository grouping and clean default-branch
+auto-pull. In the desktop client's Environments settings prefer the VM and
+set the laptop to manual for hardware and desktop work. Client settings
+are independent on other devices.
+
+Both machines expose the gpu-pool skill and CLI. Enroll a separate agent key
+per machine with gpu-pool login. The VM submits jobs only. GPU lending and
+the idle helper remain laptop-specific. Check gpu-pool status before use.

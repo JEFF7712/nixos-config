@@ -3,6 +3,10 @@ final: prev: {
   plymouth-nixos-logo = final.callPackage ../pkgs/plymouth-nixos-logo { };
   muse-code = final.callPackage ../pkgs/muse-code { };
   t3code-desktop = final.callPackage ../pkgs/t3code-desktop { };
+  t3-server = final.callPackage ../pkgs/t3-server { };
+  gpu-pool-cli = final.writeShellScriptBin "gpu-pool" ''
+    exec ${final.python3}/bin/python3 -I ${../vendor/gpu-pool/gpu_pool_cli.py} "$@"
+  '';
   iris-python = final.callPackage ../pkgs/iris-python { };
   calendar-python = final.callPackage ../pkgs/calendar-python { };
   hass-bridge = final.callPackage ../pkgs/hass-bridge { };

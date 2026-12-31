@@ -10,9 +10,7 @@ let
   hint = "${pkgs.systemd}/bin/busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session SetIdleHint b";
   # homelab 09730a2c, gitops/gpu-hub/app/gpu_pool_cli.py
   source = ../../vendor/gpu-pool/gpu_pool_cli.py;
-  cli = pkgs.writeShellScriptBin "gpu-pool" ''
-    exec ${pkgs.python3}/bin/python3 -I ${source} "$@"
-  '';
+  cli = pkgs.gpu-pool-cli;
   enroll = pkgs.writeShellScriptBin "gpu-pool-enroll" ''
     export PATH=${
       lib.makeBinPath [
