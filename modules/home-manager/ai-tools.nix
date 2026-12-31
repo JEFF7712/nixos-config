@@ -39,6 +39,7 @@
           rtk
           muse-code
           tea
+          iets
         ])
         ++ [
           opencodeCli
