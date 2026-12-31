@@ -2,6 +2,7 @@
 final: prev: {
   plymouth-nixos-logo = final.callPackage ../pkgs/plymouth-nixos-logo { };
   muse-code = final.callPackage ../pkgs/muse-code { };
+  t3code-desktop = final.callPackage ../pkgs/t3code-desktop { };
   iris-python = final.callPackage ../pkgs/iris-python { };
   calendar-python = final.callPackage ../pkgs/calendar-python { };
   hass-bridge = final.callPackage ../pkgs/hass-bridge { };
