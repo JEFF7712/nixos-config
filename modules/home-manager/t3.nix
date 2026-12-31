@@ -6,10 +6,15 @@
 }:
 let
   laptop = config.ai-tools.desktop;
-  port = if laptop then "3773" else "3774";
   lab = if laptop then "homelab" else "workspace/homelab";
 in
 {
+  options.ai-tools.t3Port = lib.mkOption {
+    type = lib.types.port;
+    default = if laptop then 3773 else 3774;
+    description = "Loopback port for the T3 Code server.";
+  };
+
   config = lib.mkIf config.ai-tools.enable {
     home.packages = [ pkgs.t3-server ];
     home.file.".claude/skills/gpu-pool/SKILL.md".text = ''
@@ -36,7 +41,7 @@ in
             "T3CODE_HOME=%h/.t3"
             "T3CODE_LAN=false"
           ];
-          ExecStart = "${pkgs.t3-server}/bin/t3 serve --host 127.0.0.1 --port ${port}";
+          ExecStart = "${pkgs.t3-server}/bin/t3 serve --host 127.0.0.1 --port ${toString config.ai-tools.t3Port}";
           Restart = "always";
           RestartSec = 5;
           KillMode = "mixed";
