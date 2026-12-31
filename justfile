@@ -49,7 +49,7 @@ check-agent-workflows:
 # Impure standalone eval of laptop-safety asserts; `nix flake check` owns the
 # same asserts via flake.checks.laptop-safety — prefer flake-check.
 check-laptop-safety:
-  nix eval --impure --no-write-lock-file --expr 'let config = (builtins.getFlake (toString ./.)).nixosConfigurations.laptop.config; in import ./checks/laptop-safety.nix { inherit config; }'
+  iets eval --impure --expr 'let config = (builtins.getFlake (toString ./.)).nixosConfigurations.laptop.config; in import ./checks/laptop-safety.nix { inherit config; }'
 
 impermanence-check:
   bash checks/impermanence.bash
@@ -75,7 +75,7 @@ quickshell-test:
   QT_QPA_PLATFORM=offscreen nix shell --inputs-from . nixpkgs#qt6.qtdeclarative -c bash checks/quickshell-services.bash
 
 eval target="laptop":
-  nix eval --no-write-lock-file ".#nixosConfigurations.{{target}}.config.system.build.toplevel.drvPath"
+  iets eval ".#nixosConfigurations.{{target}}.config.system.build.toplevel.drvPath"
 
 eval-all:
   just eval laptop
@@ -84,7 +84,7 @@ eval-all:
 
 # The vmVariant is a separate eval; `just eval` won't catch breakage in it.
 eval-vm target="laptop":
-  nix eval --no-write-lock-file ".#nixosConfigurations.{{target}}.config.system.build.vm.drvPath"
+  iets eval ".#nixosConfigurations.{{target}}.config.system.build.vm.drvPath"
 
 flake-check:
   nix flake check
@@ -111,7 +111,7 @@ check: _source-checks wallpaper-script-check quickshell-test flake-check
 [private]
 _source-checks: check-agent-docs check-agent-workflows impermanence-check plymouth-theme-check check-local-bin check-flake-update network-check get-config-check fmt-check shell-check lid-close-check qml-lint diff-check
 
-# Laptop eval (~50s, never eval-cached) only when changes can affect eval;
+# Laptop eval (iets, tracing-cached) only when changes can affect eval;
 # QUICK_FORCE_EVAL=1 forces it. Run once per batch of edits.
 quick:
   bash checks/quick.bash

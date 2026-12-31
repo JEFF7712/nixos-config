@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Laptop eval (~50s, never eval-cached) only when a changed file can affect
+# Laptop eval (iets, tracing-cached) only when a changed file can affect
 # evaluation, per the run-changed-checks classification; whitespace always.
 set -euo pipefail
 
