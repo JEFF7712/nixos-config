@@ -13,7 +13,15 @@ shell-check:
 lid-close-check:
   bash checks/lid-close-action.bash
 
-wallpaper-script-check:
+[parallel]
+wallpaper-script-check: _profile-transition _wallpaper-checks
+
+[private]
+_profile-transition:
+  bash checks/profile-transition.bash
+
+[private]
+_wallpaper-checks:
   bash checks/wallpaper-scripts.bash
   bash checks/iris-render.bash
   bash checks/temperature-render.bash
@@ -22,7 +30,6 @@ wallpaper-script-check:
   bash checks/spicetify-theme.bash
   bash checks/profile-manifest.bash
   bash checks/lock-screen.bash
-  bash checks/profile-transition.bash
   bash checks/profile-gsettings.bash
   bash checks/kitty-agent-colors.bash
 
