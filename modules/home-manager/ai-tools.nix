@@ -47,7 +47,10 @@
           codexCli
           claudeCode
         ]
-        ++ lib.optional config.ai-tools.desktop antigravity
+        ++ lib.optionals config.ai-tools.desktop [
+          antigravity
+          pkgs.t3code-desktop
+        ]
         ++ [ antigravityCli ];
 
       xdg.configFile."rtk/config.toml".text = ''
