@@ -6,8 +6,8 @@ Sam's `agent-sam` guest and Akshath's `omarchy-akshath` guest are separate owner
 and must not be redefined, restarted, or have their disks touched by this workflow.
 
 The guest keeps the existing `developer` SSH username, MAC `02:00:00:10:00:02`,
-address `172.31.10.2/30`, and gateway `172.31.10.1`. It has 2 virtual CPUs, 8 GiB
-RAM, the existing 100 percent whole-domain CPU limit, and a fresh 96 GiB disk.
+address `172.31.10.2/30`, and gateway `172.31.10.1`. It has 2 virtual CPUs, 10 GiB
+RAM, the existing 100 percent whole-domain CPU limit, and a 256 GiB disk.
 It is not a cluster node and has no host filesystem shares. Since 2026-10-26 it
 is a full operator workstation equivalent to the laptop: the homelab runbook
 `docs/runbooks/agent-workspaces.md` lists the credentials it holds, its
@@ -30,6 +30,9 @@ the scoped read-only API credentials and retain CA and hostname verification.
 `home/rupan/vm.nix` imports the same `ai-tools.nix` module as the laptop.
 Codex, Claude Code, OpenCode and Pi therefore use the same flake input pins.
 `ai-tools.desktop = false` omits graphical Antigravity; the CLI remains installed.
+`programs.mosh` with `openFirewall` installs `mosh-server` and opens UDP
+60000-61000 in the guest firewall for the homelab launcher's Mosh transport;
+the host and NetBird UDP grants live in the homelab repository.
 The VM adds fish, tmux, Git, Node, Python/uv, build tools, and Nix development
 shell support. Project-specific dependencies still belong in each project's
 development shell. Updates happen by rebuilding this host from the same lock,
@@ -124,7 +127,7 @@ an existing VM disk is destructive and requires explicit replacement authorizati
 Use the homelab workspace runbook and its Rupan-specific domain XML for installation.
 Do not use the Ubuntu cloud-image workspace provisioner for this guest.
 
-The installation artifact is 8 GiB. Expand its installed copy to 96 GiB with
+The installation artifact is 8 GiB. Expand its installed copy to 256 GiB with
 `qemu-img resize` before boot; the guest grows its partition and ext4 filesystem
 on first boot. Building a compact artifact also avoids the pinned LKL builder's
 [large-volume hang](https://github.com/lkl/linux/issues/466), caused by its small

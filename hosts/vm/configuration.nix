@@ -87,6 +87,10 @@
   services.qemuGuest.enable = true;
   services.logind.settings.Login.KillUserProcesses = false;
   programs.fish.enable = true;
+  programs.mosh = {
+    enable = true;
+    openFirewall = true;
+  };
   programs.nix-ld.enable = true;
   programs.nix-agent = {
     enable = true;
