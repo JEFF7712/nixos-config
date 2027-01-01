@@ -40,6 +40,12 @@ in
         description = "systemd OnCalendar schedule for the Goodreads sync";
       };
     };
+
+    learningSync.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Copy vault notes to the homelab learning server every night";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -148,6 +154,31 @@ in
       Install = {
         WantedBy = [ "timers.target" ];
       };
+    };
+
+    # The importer and its runbook live in homelab (docs/runbooks/learning.md).
+    systemd.user.services.obsidian-learning-sync = lib.mkIf cfg.learningSync.enable {
+      Unit.Description = "Copy Obsidian notes to the learning server";
+      Service = {
+        Type = "oneshot";
+        Environment = [ "PATH=${lib.makeBinPath [ pkgs.kubectl ]}" ];
+        ExecStart = "${
+          pkgs.python3.withPackages (p: [ p.pyyaml ])
+        }/bin/python3 ${config.home.homeDirectory}/homelab/scripts/learning_vault.py --vault ${cfg.vaultPath}";
+        TimeoutStartSec = 180;
+        Restart = "on-failure";
+        RestartSec = "10min";
+      };
+    };
+
+    systemd.user.timers.obsidian-learning-sync = lib.mkIf cfg.learningSync.enable {
+      Unit.Description = "Copy Obsidian notes to the learning server every night";
+      Timer = {
+        OnCalendar = "*-*-* 21:30:00";
+        Persistent = true;
+        RandomizedDelaySec = "300s";
+      };
+      Install.WantedBy = [ "timers.target" ];
     };
   };
 }
