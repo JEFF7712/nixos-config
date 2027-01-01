@@ -455,6 +455,25 @@
         "type": "github"
       }
     },
+    "gaze": {
+      "inputs": {
+        "nixpkgs": "nixpkgs"
+      },
+      "locked": {
+        "lastModified": 1798036456,
+        "narHash": "sha256-L8C4xNe2EXG/jW58JTcOfOlVwdKsEtV24DgMqgP+IGQ=",
+        "owner": "GunduLabs",
+        "repo": "gaze",
+        "rev": "4e03029449c828fb4ec0f3de30fc4e96ed401e67",
+        "type": "github"
+      },
+      "original": {
+        "owner": "GunduLabs",
+        "ref": "v0.7.0",
+        "repo": "gaze",
+        "type": "github"
+      }
+    },
     "gitignore": {
       "inputs": {
         "nixpkgs": [
@@ -708,13 +727,13 @@
       "locked": {
         "lastModified": 1797460341,
         "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
-        "owner": "nixos",
+        "owner": "NixOS",
         "repo": "nixpkgs",
         "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
         "type": "github"
       },
       "original": {
-        "owner": "nixos",
+        "owner": "NixOS",
         "ref": "nixos-unstable",
         "repo": "nixpkgs",
         "type": "github"
@@ -800,6 +819,22 @@
     },
     "nixpkgs_2": {
       "locked": {
+        "lastModified": 1797460341,
+        "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
+        "owner": "nixos",
+        "repo": "nixpkgs",
+        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nixos",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_3": {
+      "locked": {
         "lastModified": 1797493581,
         "narHash": "sha256-HMxPvn+E8xe2pPmMSAfY5wTMsLiTMo8adcwFCTZ0T9A=",
         "owner": "NixOS",
@@ -862,7 +897,7 @@
       "inputs": {
         "bun2nix": "bun2nix",
         "flake-parts": "flake-parts_3",
-        "nixpkgs": "nixpkgs_2",
+        "nixpkgs": "nixpkgs_3",
         "systems": "systems_8"
       },
       "locked": {
@@ -928,6 +963,7 @@
         "compchem-cctop": "compchem-cctop",
         "disko": "disko",
         "flake-parts": "flake-parts",
+        "gaze": "gaze",
         "globalprotect-openconnect": "globalprotect-openconnect",
         "home-manager": "home-manager",
         "import-tree": "import-tree",
@@ -938,7 +974,7 @@
         "nix-agent": "nix-agent",
         "nix-index-database": "nix-index-database",
         "nix-vscode-extensions": "nix-vscode-extensions",
-        "nixpkgs": "nixpkgs",
+        "nixpkgs": "nixpkgs_2",
         "nixvim": "nixvim",
         "opencode-nix": "opencode-nix",
         "preservation": "preservation",

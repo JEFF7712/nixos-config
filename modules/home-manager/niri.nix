@@ -119,6 +119,7 @@
         pulseaudio
         ddcutil
         python3
+        hyprpolkitagent
       ];
 
       systemd.user.services = {
@@ -146,6 +147,22 @@
           };
           Service = {
             ExecStart = lib.getExe niriDisplayRecovery;
+            Restart = "on-failure";
+            RestartSec = 3;
+          };
+          Install = {
+            WantedBy = [ "graphical-session.target" ];
+          };
+        };
+
+        hyprpolkitagent = {
+          Unit = {
+            Description = "Polkit authentication agent";
+            PartOf = [ "graphical-session.target" ];
+            After = [ "graphical-session.target" ];
+          };
+          Service = {
+            ExecStart = "${pkgs.hyprpolkitagent}/libexec/hyprpolkitagent";
             Restart = "on-failure";
             RestartSec = 3;
           };
