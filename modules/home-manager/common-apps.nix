@@ -72,6 +72,7 @@ in
       spotifyLauncher
       zathura
       luciole
+      anki
     ];
 
     programs.firefox = {
