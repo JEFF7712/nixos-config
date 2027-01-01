@@ -18,6 +18,7 @@ just check         # full validation: agent docs/workflows + local-bin + flake-u
 just fmt-check     # nix fmt --fail-on-change (mirrors CI; fails if anything is unformatted)
 just quick         # laptop eval via iets (skipped when no eval-relevant change) + git diff --check
 just eval [target] # eval a host's toplevel drvPath (default laptop)
+just plan [target] # preview local builds and downloads with iets (default laptop)
 just build [target]# realize a host's toplevel closure (default laptop) — catches build failures eval misses
 just build-iso     # build the live ISO
 just fmt           # nix fmt — runs nixfmt + statix + deadnix (treefmt-nix)

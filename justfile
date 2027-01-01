@@ -84,6 +84,18 @@ quickshell-test:
 eval target="laptop":
   iets eval ".#nixosConfigurations.{{target}}.config.system.build.toplevel.drvPath"
 
+# Preview local builds and downloads. Switch runs its own native Nix cascade guard.
+[positional-arguments]
+plan target="laptop":
+  #!/usr/bin/env bash
+  set -euo pipefail
+  ref=".#nixosConfigurations.$1.config.system.build.toplevel"
+  if command -v iets >/dev/null && iets build --builder daemon --dry-run "$ref"; then
+    exit 0
+  fi
+  printf 'iets could not produce a plan, retrying with Nix\n' >&2
+  exec nix build --dry-run --no-link --no-write-lock-file "$ref"
+
 eval-all:
   just eval laptop
   just eval iso
