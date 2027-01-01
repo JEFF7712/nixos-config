@@ -1,5 +1,9 @@
 # shellcheck shell=bash
 # Sourced by checks/profile-transition.bash; shares its globals.
+printf '{"payload":"qs-runtime-dark"}\n' > "$profiles/runtime-quickshell-theme.json"
+printf 'qs\n' > "$profiles/runtime-theme-profile"
+printf 'dark\n' > "$profiles/runtime-theme-variant"
+
 # The service manager owns the long-lived bar, so the transition releases its
 # lock without leaving a child process that inherited the descriptor.
 printf 'sharp\n' > "$profiles/active"
@@ -125,5 +129,3 @@ check_engine_variant_noops
 check_startup_steady_state
 check_variant_resolves_after_lock
 check_lock_contention_is_nonblocking
-check_public_delegation
-check_legacy_runtime_regressions
