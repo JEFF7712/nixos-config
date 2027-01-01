@@ -30,7 +30,8 @@ id_ed25519
 secrets/plain.*
 secrets/decrypted.*
 
-# local agent session notes (one-shot capture, never tracked)
+# local agent session notes
 session-ses_*.md
 codex-session-*.md
+
 /home/configs/hass-upstream/
