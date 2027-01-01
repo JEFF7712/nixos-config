@@ -1,0 +1,215 @@
+diff -ru a/src/daemon.rs b/src/daemon.rs
+--- a/src/daemon.rs	2027-01-01 16:53:04.522616066 -0600
++++ b/src/daemon.rs	2027-01-01 16:53:04.625812479 -0600
+@@ -1656,8 +1656,8 @@
+         &mut self,
+         state: &mut State,
+         audio_capture: &mut Option<Box<dyn AudioCapture>>,
+-        streaming_session: &mut Option<StreamingSession>,
+-        streaming_chain: &mut Option<Vec<Box<dyn TextOutput>>>,
++        _streaming_session: &mut Option<StreamingSession>,
++        _streaming_chain: &mut Option<Vec<Box<dyn TextOutput>>>,
+         eager_transcriber: &mut Option<Arc<dyn Transcriber>>,
+     ) {
+         // Notify an external-trigger caller that this session is ending,
+@@ -1687,19 +1687,9 @@
+             if file_output {
+                 tracing::info!("Stopping streaming session (file output); closing capture");
+             } else {
+-                tracing::info!("Stopping streaming session; closing capture and disowning session");
++                tracing::info!("Stopping streaming session; closing capture and typing the tail");
+             }
+             self.stop_streaming_capture(audio_capture).await;
+-            if !file_output {
+-                // Drop the typing surface synchronously so any
+-                // Final/Partial events the backend emits while
+-                // draining its internal buffer reach the event-pump
+-                // arm with `streaming_session = None` and get
+-                // discarded instead of typed into whatever window
+-                // has focus by then.
+-                *streaming_session = None;
+-                *streaming_chain = None;
+-            }
+         } else if let State::Recording { model_override, .. } = &*state {
+             let model_override = model_override.clone();
+ 
+@@ -4803,11 +4793,16 @@
+                                 if file_output {
+                                     s.observe_partial_delta(&text);
+                                 } else if let Some(chain) = streaming_chain.as_ref() {
+-                                    if let Err(e) = s.type_partial_delta(
++                                    if let Err(e) = s.type_processed_delta(
+                                         chain,
+-                                        text,
+-                                        self.config.output.pre_output_command.as_deref(),
+-                                        self.config.output.post_output_command.as_deref(),
++                                        &text,
++                                        &self.text_processor,
++                                        output::OutputOptions {
++                                            pre_output_command: self.config.output.pre_output_command.as_deref(),
++                                            post_output_command: self.config.output.post_output_command.as_deref(),
++                                            wait_for_modifier_release: false,
++                                            modifier_release_timeout: Duration::ZERO,
++                                        },
+                                     ).await {
+                                         tracing::warn!("Streaming partial delta type failed: {}", e);
+                                     }
+@@ -4826,12 +4821,20 @@
+                                     // matches spanning segment boundaries.
+                                     s.commit_segment_silent(&text);
+                                 } else if let Some(chain) = streaming_chain.as_ref() {
+-                                    if let Err(e) = s.commit_segment(
++                                    // The stop hotkey's modifiers may still be held.
++                                    tokio::time::sleep(Duration::from_millis(250)).await;
++                                    if let Err(e) = s.type_processed_delta(
+                                         chain,
+                                         &text,
+-                                        Some(&self.text_processor),
+-                                        self.config.output.pre_output_command.as_deref(),
+-                                        self.config.output.post_output_command.as_deref(),
++                                        &self.text_processor,
++                                        output::OutputOptions {
++                                            pre_output_command: self.config.output.pre_output_command.as_deref(),
++                                            post_output_command: self.config.output.post_output_command.as_deref(),
++                                            wait_for_modifier_release: self.config.output.wait_for_modifier_release,
++                                            modifier_release_timeout: Duration::from_millis(
++                                                self.config.output.modifier_release_timeout_ms,
++                                            ),
++                                        },
+                                     ).await {
+                                         tracing::error!("Streaming commit_segment failed: {}", e);
+                                     }
+diff -ru a/src/output/streaming.rs b/src/output/streaming.rs
+--- a/src/output/streaming.rs	2027-01-01 16:53:04.525616047 -0600
++++ b/src/output/streaming.rs	2027-01-01 16:53:04.618629285 -0600
+@@ -67,6 +67,8 @@
+     typed_chars: usize,
+     /// Most recent partial text (for status only; never typed).
+     partial: String,
++    raw_text: String,
++    typed_text: String,
+ }
+ 
+ impl StreamingSession {
+@@ -76,6 +78,8 @@
+             finalized_text: String::new(),
+             typed_chars: 0,
+             partial: String::new(),
++            raw_text: String::new(),
++            typed_text: String::new(),
+         }
+     }
+ 
+@@ -127,6 +131,45 @@
+         Ok(())
+     }
+ 
++    /// Append a raw delta, run the whole transcript through the text processor
++    /// and retype only what changed, so replacements that span chunk boundaries
++    /// still apply to live text.
++    pub async fn type_processed_delta(
++        &mut self,
++        chain: &[Box<dyn TextOutput>],
++        delta: &str,
++        text_processor: &TextProcessor,
++        opts: OutputOptions<'_>,
++    ) -> Result<(), OutputError> {
++        self.raw_text.push_str(delta);
++        let processed = text_processor.process(&self.raw_text);
++        let target = processed.trim_start();
++        let keep = self
++            .typed_text
++            .chars()
++            .zip(target.chars())
++            .take_while(|(a, b)| a == b)
++            .count();
++
++        let stale = self.typed_text.chars().count() - keep;
++        if stale > 0 {
++            if emit_backspaces(stale).await == 0 {
++                return Err(OutputError::AllMethodsFailed);
++            }
++            self.typed_text = self.typed_text.chars().take(keep).collect();
++            self.typed_chars = keep;
++        }
++
++        let tail: String = target.chars().skip(keep).collect();
++        if !tail.is_empty() {
++            output_with_fallback(chain, &tail, opts).await?;
++            self.typed_text.push_str(&tail);
++            self.typed_chars = self.typed_text.chars().count();
++        }
++        self.finalized_text.clone_from(&self.typed_text);
++        Ok(())
++    }
++
+     /// Clear the partial buffer (e.g., when a Final supersedes it).
+     pub fn clear_partial(&mut self) {
+         self.partial.clear();
+@@ -502,6 +545,32 @@
+         }
+     }
+ 
++    #[tokio::test]
++    async fn processed_deltas_apply_replacements_and_keep_spacing() {
++        let config = crate::config::TextConfig {
++            replacements: [("git ops".to_string(), "GitOps".to_string())].into(),
++            ..Default::default()
++        };
++        let processor = TextProcessor::new(&config);
++        let out = std::sync::Arc::new(RecordingOutput::new());
++        let chain = chain_with(out.clone());
++        let mut session = StreamingSession::new();
++        for delta in [" I use git ops", " every", "where"] {
++            let opts = OutputOptions {
++                pre_output_command: None,
++                post_output_command: None,
++                wait_for_modifier_release: false,
++                modifier_release_timeout: std::time::Duration::ZERO,
++            };
++            session
++                .type_processed_delta(&chain, delta, &processor, opts)
++                .await
++                .unwrap();
++        }
++        assert_eq!(out.typed(), vec!["I use GitOps", " every", "where"]);
++        assert_eq!(session.typed_chars(), "I use GitOps everywhere".len());
++    }
++
+     fn chain_with(out: std::sync::Arc<RecordingOutput>) -> Vec<Box<dyn TextOutput>> {
+         struct Wrap(std::sync::Arc<RecordingOutput>);
+         #[async_trait]
+diff -ru a/src/transcribe/parakeet_streaming.rs b/src/transcribe/parakeet_streaming.rs
+--- a/src/transcribe/parakeet_streaming.rs	2027-01-01 16:53:04.528616028 -0600
++++ b/src/transcribe/parakeet_streaming.rs	2027-01-01 16:53:04.617341530 -0600
+@@ -210,7 +210,6 @@
+         let (cancel_tx, mut cancel_rx) = oneshot::channel::<()>();
+ 
+         let task = tokio::task::spawn_blocking(move || -> Result<(), TranscribeError> {
+-            let mut last_text = String::new();
+             let segment_id: u64 = 0;
+             let runtime = tokio::runtime::Handle::current();
+ 
+@@ -250,8 +249,7 @@
+                     }
+                 };
+ 
+-                if text != last_text {
+-                    last_text = text.clone();
++                if !text.is_empty() {
+                     let _ = runtime
+                         .block_on(events_tx.send(StreamingEvent::Partial { text, segment_id }));
+                 }
+@@ -259,10 +257,10 @@
+ 
+             // Drain any buffered audio with flush() on close.
+             let final_text = match unified.flush() {
+-                Ok(t) => t.trim().to_string(),
++                Ok(t) => t.trim_end().to_string(),
+                 Err(e) => {
+                     tracing::warn!("ParakeetUnified::flush failed: {}", e);
+-                    last_text.trim().to_string()
++                    String::new()
+                 }
+             };
+ 

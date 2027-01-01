@@ -15,7 +15,11 @@
 
   services.voxtype = {
     enable = true;
-    package = pkgs.voxtype.override { onnxSupport = true; };
+    # Types the words still in flight when recording stops (upstream #804) and
+    # applies text.replacements to live text.
+    package = (pkgs.voxtype.override { onnxSupport = true; }).overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [ ../../overlays/voxtype-live-typing.patch ];
+    });
     environment = {
       RUST_LOG = "warn";
       VOXTYPE_OSD_QML_PATH = toString (
@@ -41,24 +45,40 @@
         frontend = "quickshell";
       };
       audio.max_duration_secs = 180;
-      parakeet.model =
-        let
-          fetch =
-            file: hash:
-            pkgs.fetchurl {
-              url = "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx/resolve/13288b36e8b7a7e90d46f10cae60d9c5ec7b1d45/${file}";
-              inherit hash;
+      parakeet = {
+        streaming = true;
+        # parakeet-rs rejects windows that are not multiples of 0.08s, which
+        # voxtype's defaults are not.
+        streaming_chunk_secs = 0.56;
+        streaming_left_context_secs = 5.6;
+        streaming_right_context_secs = 0.56;
+        model =
+          let
+            fetch =
+              file: hash:
+              pkgs.fetchurl {
+                url = "https://huggingface.co/bobNight/parakeet-unified-en-0.6b-onnx/resolve/09e9060322d99c5f070010724786e6ee090fd51d/${file}";
+                inherit hash;
+              };
+            files = {
+              "encoder.int8.onnx" =
+                fetch "encoder.int8.onnx" "sha256-yBrfq3djTgDBZooiGhTyRMX7NAnnwU7uuvasljQlkQ8=";
+              "encoder.int8.onnx.data" =
+                fetch "encoder.int8.onnx.data" "sha256-PVTdBGRsFWd70oRKhN83cLEswc4YNIH3tuDe8xySEUo=";
+              "decoder_joint.int8.onnx" =
+                fetch "decoder_joint.int8.onnx" "sha256-f3atXzUDXyVjAHVpnGyUKiwMBf9CyzmPlm88JW0Ujh4=";
+              "tokenizer.model" = fetch "tokenizer.model" "sha256-B9TlpjhApTqy1NEG0odHaBQ/s/vdR5OLORDS2gW/sKk=";
+              "vocab.txt" = fetch "vocab.txt" "sha256-rmHJt0PLR8BM5vsTBEQhBkbtD0DJU8d+4YVRhZYK+U8=";
             };
-          files = {
-            "config.json" = fetch "config.json" "sha256-6qtSAAm5cvsnii7NrbgGYQMarH0UzaiyO2qJ7v4d3Rw=";
-            "vocab.txt" = fetch "vocab.txt" "sha256-7BgrcN1CETr/bFNyx1ysWMlSRD6yIyL1e71/U5d9SX0=";
-            "encoder-model.onnx" =
-              fetch "encoder-model.int8.onnx" "sha256-SqB4AAspfnayYg0dB77Psf1hKXGEX9Pif8yjXpEU2J0=";
-            "decoder_joint-model.onnx" =
-              fetch "decoder_joint-model.int8.onnx" "sha256-CX1sZWq0DSZrgDDDaaTYNpNMt/Oq6nuIJ6N3hKG27hk=";
-          };
-        in
-        toString (pkgs.linkFarm "parakeet-tdt-0.6b-v2-int8" files);
+          in
+          # ONNX Runtime refuses external weights that symlink out of the model directory.
+          toString (
+            pkgs.runCommand "parakeet-unified-en-0.6b-int8" { } (
+              "mkdir $out\n"
+              + lib.concatStrings (lib.mapAttrsToList (name: src: "cp ${src} $out/${name}\n") files)
+            )
+          );
+      };
       output = {
         mode = "type";
         pre_type_delay_ms = 150;
