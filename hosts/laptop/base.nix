@@ -40,7 +40,7 @@
   niri.enable = true;
   niri-greeter.enable = true;
   asus-numpad.enable = true;
-  howdy.enable = true;
+  gaze.enable = true;
   battery-threshold.enable = true;
   # workstation (audio, bluetooth, file manager, git) defaults on.
   local-containers.enable = true;
@@ -360,18 +360,13 @@
     pciutils
     qemu_kvm
     virtiofsd
+    # System profile links share/polkit-1 so polkitd sees Bitwarden's unlock policy.
+    bitwarden-desktop
   ];
 
   security.pam.services = {
-    login.howdy.enable = false;
-    hyprlock = {
-      howdy.enable = false;
-      allowNullPassword = false;
-    };
-    hyprlock-face = {
-      howdy.enable = config.howdy.enable;
-      unixAuth = false;
-    };
+    hyprlock.allowNullPassword = false;
+    hyprlock-face.unixAuth = false;
   };
 
   programs.gnupg.agent.enable = true;
@@ -438,7 +433,10 @@
   # below must match the live server key configured in the homelab repo.
   # Distinguish lookups behind the shared NetBird gateway.
   nix.settings.user-agent-suffix = "mobile";
-  nix.settings.extra-substituters = [ "https://nix.rupan.dev" ];
+  nix.settings.extra-substituters = [
+    "https://nix.rupan.dev"
+    "https://packages.gundulabs.com/nix"
+  ];
   nix.settings.trusted-substituters = [ "https://nix.rupan.dev?priority=50" ];
   nix.extraOptions = "!include /run/laptop-network/nix.conf";
   systemd.timers.laptop-network = {
@@ -475,6 +473,7 @@
   };
   nix.settings.extra-trusted-public-keys = [
     "homelab-niks3-1:LXFpoJ6mA2PYYca5dMeXCu+I2Qqt6i8WeOlh5qTUhec="
+    "packages.gundulabs.com-1:uY5WonaqWCfZZgW0ICD5iCOKYykuy/8uwKko9g2z0AQ="
   ];
   # Flakes such as the homelab devShell propose substituters and keys via
   # nixConfig; those are restricted settings and need a trusted user.

@@ -113,6 +113,10 @@
       url = "github:asus-linux-drivers/asus-numberpad-driver/v7.0.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Keep its own nixpkgs so release builds match the Gundu Labs binary cache.
+    gaze = {
+      url = "github:GunduLabs/gaze/v0.7.0";
+    };
   };
 
   outputs =

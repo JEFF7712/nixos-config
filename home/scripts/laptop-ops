@@ -86,7 +86,7 @@ def canary():
         "wifi": bool(list(Path("/sys/class/net").glob("wl*"))),
         "webcam": Path("/dev/video0").exists(),
         "face_config": Path("/dev/video2").exists()
-        and "howdy" in read("/etc/pam.d/swaylock"),
+        and "gaze" in read("/etc/pam.d/hyprlock-face"),
         "netbird": run("systemctl", "is-active", "netbird.service") == "active",
         "cache": None,
         "backup": None,
