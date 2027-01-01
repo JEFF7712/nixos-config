@@ -9,16 +9,6 @@ check_snapshot_failure manifest 24
 check_snapshot_signal_cleanup
 check_unusual_snapshot_paths
 
-# Public mutation interfaces that later compatibility tests must enforce.
-COMPATIBILITY_MAPPINGS=(
-  'switch-profile new|profile-transition switch new'
-  'switch-profile --reapply|profile-transition reapply'
-  'switch-profile --startup|profile-transition startup'
-  'toggle-variant light|profile-transition variant light'
-  'toggle-variant|profile-transition variant toggle'
-)
-readonly -a COMPATIBILITY_MAPPINGS
-
 cat >> "$profiles/new/gtk-3.0-light.css" <<'EOF'
 @define-color accent_color #3957a1;
 @define-color window_bg_color #f1f0ef;

@@ -80,6 +80,15 @@ stop_fixture_jobs() {
 trap 'stop_fixture_jobs; rm -rf "$tmpdir"' EXIT
 
 check_public_delegation() {
+  # Public mutation interfaces that later compatibility tests must enforce.
+  local -ar COMPATIBILITY_MAPPINGS=(
+    'switch-profile new|profile-transition switch new'
+    'switch-profile --reapply|profile-transition reapply'
+    'switch-profile --startup|profile-transition startup'
+    'toggle-variant light|profile-transition variant light'
+    'toggle-variant|profile-transition variant toggle'
+  )
+
   local adapter_dir="$tmpdir/public-adapters"
   local engine_log="$tmpdir/public-engine.log"
   local mapping public_invocation engine_invocation public_command before after diagnostics invocation expected_variant
