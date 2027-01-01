@@ -14,6 +14,13 @@ cat "$NIX_STUB_OUTPUT" >&2
 STUB
 chmod +x "$tmpdir/nix"
 
+cat >"$tmpdir/iets" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"${0%/*}/iets.calls"
+exit "${IETS_STUB_RC:-0}"
+STUB
+chmod +x "$tmpdir/iets"
+
 # $1 expected exit, $2 expected count, $3 label; names on stdin, one per line.
 expect() {
   local rc=0 out
@@ -41,5 +48,22 @@ seq 1000 | sed 's/.*/&/; s/^/pkg-1./' | expect 10 1000 'a cascade of packages mu
 } | expect 0 1 'generated derivations must not count'
 expect 0 0 'nothing to build must pass' </dev/null
 fail=1 expect 2 '' 'a failed dry run must report an error' </dev/null
+[[ ! -e "$tmpdir/iets.calls" ]]
+
+(
+  export PATH="$tmpdir:$PATH" NIX_STUB_FAIL=1
+  just plan
+  grep -Fxq 'build --builder daemon --dry-run .#nixosConfigurations.laptop.config.system.build.toplevel' "$tmpdir/iets.calls"
+  export IETS_STUB_RC=1
+  if just plan vm 2>/dev/null; then
+    echo 'plan succeeded despite both planners failing' >&2
+    exit 1
+  fi
+  cat >"$tmpdir/nix" <<'STUB'
+#!/usr/bin/env bash
+[[ "$*" == 'build --dry-run --no-link --no-write-lock-file .#nixosConfigurations.vm.config.system.build.toplevel' ]]
+STUB
+  just plan vm
+)
 
 echo 'nix-cascade-guard ok'
