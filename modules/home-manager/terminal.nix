@@ -52,13 +52,13 @@ in
       enable = true;
       shellAliases = {
         cniri = "$EDITOR ${config.repoPath}/home/configs/niri/config.kdl";
-        ls = "eza --icons";
-        ll = "eza -l --icons";
-        l = "eza --icons";
-        lt = "eza --tree --level=2 --icons";
-        ltt = "eza --tree --level=3 --icons";
-        la = "eza -a --icons";
-        lla = "eza -la --icons";
+        ls = "eza --icons=auto";
+        ll = "eza -l --icons=auto";
+        l = "eza --icons=auto";
+        lt = "eza --tree --level=2 --icons=auto";
+        ltt = "eza --tree --level=3 --icons=auto";
+        la = "eza -a --icons=auto";
+        lla = "eza -la --icons=auto";
         cd = "z";
         cds = "zi";
         # Field selectors are ANDed, so each phase needs its own delete.
