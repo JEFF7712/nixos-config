@@ -96,7 +96,6 @@
   # One server covers homelab with a worktree per session and the other covers
   # everything below ~/workspace.
   claude-remote-control = {
-    permissionMode = "bypassPermissions";
     servers = {
       claude-remote-control = {
         directory = "workspace/homelab";
