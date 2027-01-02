@@ -12,6 +12,11 @@ gateway `172.31.10.9`. It has 4 virtual CPUs and 8 GiB RAM. Everything below
 applies to both; replace `vm` with `vm2` in build and switch commands, and
 `10.0.30.14` with `10.0.30.15` when connecting.
 
+The two guests reach each other directly: `ssh vm2` from `vm`, `ssh vm` from
+`vm2`. Each accepts the other's key only from the other's address; the homelab
+hosts route and admit TCP 22 between them (`docs/runbooks/agent-workspaces.md`
+there).
+
 The guest keeps the existing `developer` SSH username, MAC `02:00:00:10:00:02`,
 address `172.31.10.2/30`, and gateway `172.31.10.1`. It has 6 virtual CPUs, 10 GiB
 RAM, a 600 percent whole-domain CPU limit, and a 256 GiB disk.
