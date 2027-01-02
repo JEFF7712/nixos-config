@@ -12,7 +12,16 @@ gateway `172.31.10.9`. It has 4 virtual CPUs and 8 GiB RAM. Everything below
 applies to both; replace `vm` with `vm2` in build and switch commands, and
 `10.0.30.14` with `10.0.30.15` when connecting.
 
-The two guests reach each other directly: `ssh vm2` from `vm`, `ssh vm` from
+`nixosConfigurations.vm3` is a third guest on `homelab-06` with the same
+software, users and credentials, 12 virtual CPUs and 20 GiB RAM. That host is not
+on the homelab LAN, so `vm3` is its own NetBird peer: it reaches the homelab
+through the routing peer, and the laptop connects to its NetBird address without
+a jump host. From the other guests, `ssh vm3` uses a relay on
+`adguard-netbird-01`. Its NetBird key lives in the guest under
+`/var/lib/netbird`. Until `homelab-06` moves to the rack it cannot reach OPNsense
+or Sam's PC.
+
+`vm` and `vm2` reach each other directly: `ssh vm2` from `vm`, `ssh vm` from
 `vm2`. Each accepts the other's key only from the other's address; the homelab
 hosts route and admit TCP 22 between them (`docs/runbooks/agent-workspaces.md`
 there).
@@ -68,7 +77,7 @@ The guests import the laptop's `terminal.nix`, `nixvim.nix`, `cli-tools.nix` and
 system-wide. `njs` switches the guest it runs on.
 
 Theme colors follow the laptop's active profile: `vm-theme-sync.nix` copies them
-to both guests when they change, and every 30 minutes as a retry. Run
+to every guest when they change, and every 30 minutes as a retry. Run
 `sync-vm-theme` on the laptop to copy them immediately.
 
 Shell history syncs through `atuin.rupan.dev`. The Atuin login and encryption
@@ -77,7 +86,7 @@ key are runtime data: run `atuin login` once per guest (homelab
 
 ## Shared agent setup
 
-`agent-sync.nix` gives the laptop and both guests the same Claude instructions
+`agent-sync.nix` gives the laptop and every guest the same Claude instructions
 and project memory. They are private and this repository is mirrored publicly,
 so they live in a bare Git repository, `~/agent-shared.git` on `vm`. Every two
 minutes each machine commits, merges and pushes its clone
@@ -89,7 +98,7 @@ The module also fills in default Claude settings and MCP servers where a machine
 has none. `claude-settings.nix` enforces permissions, transcript retention and
 the RTK hook.
 
-`agents` shows the load and running agents of all three machines; Enter opens
+`agents` shows the load and running agents of every machine; Enter opens
 the selected one. `agents --once` prints it.
 
 ## Claude Remote Control
@@ -194,7 +203,7 @@ an existing VM disk is destructive and requires explicit replacement authorizati
 Use the homelab workspace runbook and its Rupan-specific domain XML for installation.
 Do not use the Ubuntu cloud-image workspace provisioner for this guest.
 
-The installation artifact is 8 GiB. Expand its installed copy to 256 GiB with
+The installation artifact is 16 GiB; the closure outgrew 8 GiB in January 2027. Expand its installed copy to 256 GiB with
 `qemu-img resize` before boot; the guest grows its partition and ext4 filesystem
 on first boot. Building a compact artifact also avoids the pinned LKL builder's
 [large-volume hang](https://github.com/lkl/linux/issues/466), caused by its small
@@ -223,7 +232,8 @@ No unattended update service or laptop deployment branch controls this host.
 ## T3 Code and GPU jobs
 
 Home Manager runs the pinned T3 server on loopback, port 3774 on each VM
-and 3773 on the laptop. The laptop reaches `vm` at 3774 and `vm2` at 3775
+and 3773 on the laptop. The laptop reaches `vm` at 3774 `vm2` at 3775
+and `vm3` at 3776
 through tunnels over their SSH aliases. Keep the desktop's embedded environment disabled when using these
 services. Use NixOS to update the server and desktop together. T3 account
 links, project data and provider credentials remain in the user's home.

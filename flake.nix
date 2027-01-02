@@ -401,6 +401,7 @@
             iso = mkSystem "iso" "rupan" ./home/rupan/iso.nix;
             vm = mkSystem "vm" "developer" ./home/rupan/vm.nix;
             vm2 = mkSystem "vm2" "developer" ./home/rupan/vm.nix;
+            vm3 = mkSystem "vm3" "developer" ./home/rupan/vm.nix;
           };
         };
     };

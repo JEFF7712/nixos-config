@@ -9,7 +9,7 @@ Where each area lives. `just check-changed` already picks the checks for the fil
 | User modules | `modules/home-manager/` | enable in `home/rupan/` |
 | Agent CLIs on every host | `modules/home-manager/ai-tools.nix` | the VMs set `ai-tools.desktop = false` |
 | Claude Remote Control and archived-session cleanup | `modules/home-manager/claude-remote-control.nix`, `home/scripts/claude-close-archived`, `docs/vm.md` | |
-| Agent VMs | `docs/vm.md`, `hosts/vm/configuration.nix`, `home/rupan/vm.nix`; `vm2` imports `vm` | boot the qcow2 image for installation changes |
+| Agent VMs | `docs/vm.md`, `hosts/vm/configuration.nix`, `home/rupan/vm.nix`; `vm2` and `vm3` import `vm` | boot the qcow2 image for installation changes |
 | Activation and deploys | `docs/deployment.md`, `justfile` (`switch`), `hooks/before-shell`, `hooks/before-mcp` | |
 | Delivery and CI logs | `home/scripts/nixos-ship`, `home/scripts/nixos-ci`, `docs/deployment.md` | the CI definition lives in the homelab repo |
 | Desktop profiles | `modules/home-manager/profiles/`, `modules/home-manager/desktop-profiles.nix`, `lib/desktop-profiles/` | wallpapers are in the separate `~/nixos-assets` repo; `new-profile` scaffolds |

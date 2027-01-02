@@ -234,11 +234,13 @@
     peers = [
       "vm"
       "vm2"
+      "vm3"
     ];
   };
   vm-theme-sync.hosts = [
     "vm"
     "vm2"
+    "vm3"
   ];
   nixvim.enable = true;
   common-apps.enable = true;

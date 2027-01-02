@@ -108,6 +108,7 @@ eval-all:
   just eval iso
   just eval vm
   just eval vm2
+  just eval vm3
 
 # The vmVariant is a separate eval; `just eval` won't catch breakage in it.
 eval-vm target="laptop":
@@ -184,6 +185,7 @@ switch host="laptop":
   case '{{host}}' in
     laptop) max_jobs=2; build_cores=8 ;;
     vm|vm2) max_jobs=1; build_cores=2 ;;
+    vm3) max_jobs=2; build_cores=6 ;;
     *) echo "unsupported switch target: {{host}}" >&2; exit 1 ;;
   esac
   lock="${TMPDIR:-/tmp}/nixos-switch.lock"

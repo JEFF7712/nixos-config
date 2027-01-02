@@ -95,10 +95,15 @@ classify() {
       add fmt-check
       add 'eval vm'
       add 'eval vm2'
+      add 'eval vm3'
       ;;
     hosts/vm2/*)
       add fmt-check
       add 'eval vm2'
+      ;;
+    hosts/vm3/*)
+      add fmt-check
+      add 'eval vm3'
       ;;
     hosts/laptop/* | home/rupan/laptop.nix)
       add fmt-check
@@ -201,6 +206,7 @@ else
     'eval iso' \
     'eval vm' \
     'eval vm2' \
+    'eval vm3' \
     eval-all \
     check-profiles; do
     if [ -n "${selected[$command]:-}" ]; then
@@ -225,6 +231,7 @@ for command in "${commands[@]}"; do
     'eval iso') just eval iso ;;
     'eval vm') just eval vm ;;
     'eval vm2') just eval vm2 ;;
+    'eval vm3') just eval vm3 ;;
     diff-check) just diff-check "${CHECK_CHANGED_BASE:-}" ;;
     *) just "$command" ;;
   esac

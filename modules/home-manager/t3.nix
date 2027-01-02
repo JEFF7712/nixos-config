@@ -67,6 +67,7 @@ in
       };
       t3-vm-tunnel = lib.mkIf laptop (tunnel "vm" 3774);
       t3-vm2-tunnel = lib.mkIf laptop (tunnel "vm2" 3775);
+      t3-vm3-tunnel = lib.mkIf laptop (tunnel "vm3" 3776);
     };
   };
 }

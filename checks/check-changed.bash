@@ -82,6 +82,7 @@ diff-check' \
 assert_selection 'fmt-check
 eval vm
 eval vm2
+eval vm3
 diff-check' \
   hosts/vm/configuration.nix
 
