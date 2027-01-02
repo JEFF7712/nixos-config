@@ -4,6 +4,7 @@
     ../../modules/home-manager/ai-tools.nix
     ../../modules/home-manager/agent-browser.nix
     ../../modules/home-manager/agent-config.nix
+    ../../modules/home-manager/claude-remote-control.nix
     ../../modules/home-manager/t3.nix
   ];
 
@@ -92,64 +93,50 @@
       };
     };
   };
-  # Lets the Claude mobile app and claude.ai/code start sessions here, like
-  # the Codex app-server daemon. A server only offers the directory it runs in,
-  # so one covers homelab with a worktree per session and the other covers
-  # everything below ~/workspace. A switch keeps running servers, because a
-  # restart ends every session started from them.
-  systemd.user.services =
-    let
-      remoteControl = directory: spawn: {
-        Unit = {
-          Description = "Claude Code Remote Control server for ~/${directory}";
-          X-SwitchMethod = "keep-old";
-        };
-        Service = {
-          WorkingDirectory = "%h/${directory}";
-          Environment = [
-            "PATH=${config.home.profileDirectory}/bin:/run/wrappers/bin:/run/current-system/sw/bin"
-          ];
-          ExecStart = "${config.home.profileDirectory}/bin/claude remote-control --spawn ${spawn} --no-create-session-in-dir --permission-mode bypassPermissions";
-          Restart = "on-failure";
-          RestartSec = 30;
-        };
-        Install.WantedBy = [ "default.target" ];
+  # One server covers homelab with a worktree per session and the other covers
+  # everything below ~/workspace.
+  claude-remote-control = {
+    permissionMode = "bypassPermissions";
+    servers = {
+      claude-remote-control = {
+        directory = "workspace/homelab";
+        spawn = "worktree";
       };
-    in
-    {
-      claude-remote-control = remoteControl "workspace/homelab" "worktree";
-      claude-remote-control-workspace = remoteControl "workspace" "same-dir";
-      # The daemon detaches and updates itself, so this only starts it at boot,
-      # from a login shell so its sessions get the usual environment. Stopping
-      # or switching the unit must leave the daemon and its sessions running.
-      codex-daemon = {
-        Unit = {
-          Description = "Start the Codex app-server daemon";
-          ConditionPathExists = "%h/.codex/app-server-daemon/settings.json";
-          X-SwitchMethod = "keep-old";
-        };
-        Service = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          ExecStart = "/run/current-system/sw/bin/bash -lc 'exec ${config.home.profileDirectory}/bin/codex app-server daemon start'";
-          Restart = "on-failure";
-          RestartSec = 30;
-          KillMode = "process";
-          OOMPolicy = "continue";
-        };
-        Install.WantedBy = [ "default.target" ];
+      claude-remote-control-workspace.directory = "workspace";
+    };
+  };
+  systemd.user.services = {
+    # The daemon detaches and updates itself, so this only starts it at boot,
+    # from a login shell so its sessions get the usual environment. Stopping
+    # or switching the unit must leave the daemon and its sessions running.
+    codex-daemon = {
+      Unit = {
+        Description = "Start the Codex app-server daemon";
+        ConditionPathExists = "%h/.codex/app-server-daemon/settings.json";
+        X-SwitchMethod = "keep-old";
       };
-      # Rootless podman keeps one-off image pulls (renovate -full is 7 GiB) in
-      # ~/.local/share/containers forever; virtualisation.podman.autoPrune only
-      # covers root's storage.
-      podman-image-prune = {
-        Unit.Description = "Prune unused rootless podman images";
-        Service = {
-          Type = "oneshot";
-          ExecStart = "/run/current-system/sw/bin/podman image prune --all --force --filter until=168h";
-        };
+      Service = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = "/run/current-system/sw/bin/bash -lc 'exec ${config.home.profileDirectory}/bin/codex app-server daemon start'";
+        Restart = "on-failure";
+        RestartSec = 30;
+        KillMode = "process";
+        OOMPolicy = "continue";
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
+    # Rootless podman keeps one-off image pulls (renovate -full is 7 GiB) in
+    # ~/.local/share/containers forever; virtualisation.podman.autoPrune only
+    # covers root's storage.
+    podman-image-prune = {
+      Unit.Description = "Prune unused rootless podman images";
+      Service = {
+        Type = "oneshot";
+        ExecStart = "/run/current-system/sw/bin/podman image prune --all --force --filter until=168h";
       };
     };
+  };
   systemd.user.timers.podman-image-prune = {
     Unit.Description = "Weekly rootless podman image prune";
     Timer = {
