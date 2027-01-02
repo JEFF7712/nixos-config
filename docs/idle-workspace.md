@@ -56,7 +56,8 @@ strongly penalize overlap but do not make an impossible layout disappear.
 ## Validation
 
 ```sh
-bash tests/quickshell/run-wallpaper-layout.bash
+just python-check
+just quickshell-test
 just check-changed
 just eval laptop
 ```

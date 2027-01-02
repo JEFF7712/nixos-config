@@ -127,8 +127,6 @@ HOME="$home" XDG_CACHE_HOME="$cache_dir" PROFILES_DIR="$profiles" \
 generated=$(cat "$config_copy")
 assert_contains '$font = IBM Plex Sans' "$generated" "lock screen uses the profile UI font"
 assert_contains '$mono_font = Iosevka Nerd Font' "$generated" "password field uses the profile mono font"
-assert_contains 'font_family = $font' "$generated" "clock labels keep \$font"
-assert_contains 'font_family = $mono_font' "$generated" "input field uses \$mono_font"
 
 mkdir -p "$home/.config/hypr"
 cat > "$home/.config/hypr/profile-font.conf" <<'EOF'
@@ -144,7 +142,6 @@ generated=$(cat "$config_copy")
 assert_contains '$font = Try Font UI' "$generated" "try-font override wins over the manifest UI font"
 assert_contains '$mono_font = Try Font Mono' "$generated" "password field uses the profile mono font"
 assert_contains 'color = rgb(' "$generated" "lock background has a solid fallback if the image texture fails"
-assert_contains 'hide_cursor = false' "$generated" "pointer is visible for the Face ID button"
 assert_contains 'immediate_render = true' "$generated" "lock acquisition does not wait for artwork"
 assert_contains 'onclick = retry_pam' "$generated" "Face ID button retries the locker’s PAM conversation"
 

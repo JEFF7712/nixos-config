@@ -5,14 +5,21 @@ import "../../../home/configs/quickshell/services/internal/CavaParser.js" as Cav
 TestCase {
     name: "CavaParser"
 
-    function test_emptyAndNonnumericFieldsAreZero() {
-        compare(CavaParser.parseFrame("1;;wat;4"), [1, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0]);
+    function padded(values) {
+        return values.concat(Array(CavaParser.barCount - values.length).fill(0));
     }
 
-    function test_clampsPadsAndTruncatesToTwelveBars() {
-        compare(CavaParser.parseFrame("-4;20;101"), [0, 20, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-        compare(CavaParser.parseFrame("1;2;3;4;5;6;7;8;9;10;11;12"), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-        compare(CavaParser.parseFrame("1;2;3;4;5;6;7;8;9;10;11;12;13"), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    function test_emptyAndNonnumericFieldsAreZero() {
+        compare(CavaParser.parseFrame("1;;wat;4"), padded([1, 0, 0, 4]));
+    }
+
+    function test_clampsPadsAndTruncatesToBarCount() {
+        compare(CavaParser.parseFrame("-4;20;101"), padded([0, 20, 100]));
+        const full = Array.from({
+            length: CavaParser.barCount
+        }, (_, index) => index + 1);
+        compare(CavaParser.parseFrame(full.join(";")), full);
+        compare(CavaParser.parseFrame(full.concat(99).join(";")), full);
     }
 
     function test_partialChunksAndCrLfProduceOnlyCompleteRecords() {
@@ -21,13 +28,13 @@ TestCase {
         compare(first.buffer, "1;2;3\r");
 
         const second = CavaParser.consume(first.buffer, "\n4;5\n");
-        compare(second.frames, [[1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0], [4, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]);
+        compare(second.frames, [padded([1, 2, 3]), padded([4, 5])]);
         compare(second.buffer, "");
     }
 
     function test_multipleRecordsKeepTrailingPartialRecord() {
         const result = CavaParser.consume("", "1\n2;3\n4;");
-        compare(result.frames, [[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]);
+        compare(result.frames, [padded([1]), padded([2, 3])]);
         compare(result.buffer, "4;");
     }
 }

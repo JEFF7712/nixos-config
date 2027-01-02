@@ -3,7 +3,6 @@ set -euo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 script="$repo_root/home/scripts/prune-old-roots"
-module="$repo_root/modules/nixos/impermanence.nix"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
@@ -52,9 +51,5 @@ PATH="$tmp/bin:$PATH" \
   PRUNE_OLD_ROOTS_LOCK="$tmp/held-lock" \
   "$script"
 [ ! -s "$tmp/locked-log" ] || fail 'pruner ran while its lock was held'
-
-initrd_script=$(awk '/boot\.initrd\.systemd\.services\.rollback-root = \{/{seen=1} seen{print} seen && /^    \};$/{exit}' "$module")
-! rg -q 'subvolume delete|find .*old_roots' <<<"$initrd_script" || fail 'initrd rollback still prunes old roots'
-rg -q 'systemd\.timers\.prune-old-roots' "$module" || fail 'post-boot prune timer is missing'
 
 printf 'impermanence: all tests passed\n'

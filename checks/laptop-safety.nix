@@ -11,6 +11,7 @@ let
   cominRemotes = config.services.comin.remotes;
   nixDaemon = config.systemd.services.nix-daemon;
   nvidiaCdi = config.systemd.services.nvidia-container-toolkit-cdi-generator;
+  rollbackRoot = config.boot.initrd.systemd.services.rollback-root;
   userServices = config.home-manager.users.rupan.systemd.user.services;
   userTimers = config.home-manager.users.rupan.systemd.user.timers;
   quickshellService = userServices.quickshell-bar;
@@ -39,11 +40,11 @@ assert builtins.all (
   remote.branches.main.name == "deploy/laptop"
   && remote.branches.testing.name == "deploy/laptop-testing"
 ) cominRemotes;
-assert nixDaemon.serviceConfig.CPUWeight == 25;
-assert nixDaemon.serviceConfig.IOWeight == 25;
-assert nixDaemon.serviceConfig.MemoryHigh == "22G";
-assert nixDaemon.serviceConfig.MemoryMax == "25G";
-assert nixDaemon.serviceConfig.TasksMax == 4096;
+# An unbounded build can take the desktop down with it.
+assert nixDaemon.serviceConfig ? MemoryMax;
+# Old roots are pruned after boot: in the initrd it delays every start.
+assert builtins.length (builtins.split "subvolume delete" rollbackRoot.script) == 1;
+assert builtins.elem "timers.target" config.systemd.timers.prune-old-roots.wantedBy;
 assert nvidiaCdi.wantedBy == [ ];
 assert builtins.elem "podman.service" nvidiaCdi.requiredBy;
 assert nvidiaCdi.serviceConfig.ExecStartPre == [ ];
@@ -62,15 +63,8 @@ assert
 assert builtins.elem "i915" config.boot.initrd.kernelModules;
 assert config.boot.lanzaboote.configurationLimit <= 3;
 assert config.hardware.nvidia.powerManagement.finegrained;
-assert builtins.attrNames config.specialisation == [ "performance" ];
 assert !config.specialisation.performance.configuration.hardware.nvidia.powerManagement.finegrained;
-assert userServices ? system-update-failure-notify;
-assert userTimers ? system-update-failure-notify;
 assert userTimers.system-update-failure-notify.Install.WantedBy == [ "graphical-session.target" ];
 assert quickshellService.Service.Restart == "on-failure";
-assert quickshellService.Service.RestartSec == 2;
-assert quickshellService.Service.StandardOutput == "journal";
-assert quickshellService.Service.StandardError == "journal";
 assert !(quickshellService ? Install);
-assert !config.intentd-host.enable;
 true

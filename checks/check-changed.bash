@@ -20,7 +20,8 @@ assert_selection() {
 
 assert_selection 'diff-check'
 
-assert_selection 'qml-lint
+assert_selection 'python-check
+qml-lint
 quickshell-test
 diff-check' \
   home/configs/quickshell/Topbar.qml
@@ -103,6 +104,7 @@ if CHECK_CHANGED_BASE=refs/heads/check-changed-missing \
 fi
 
 assert_selection 'fmt-check
+python-check
 qml-lint
 quickshell-test
 eval laptop

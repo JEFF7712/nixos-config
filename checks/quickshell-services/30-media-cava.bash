@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Sourced by checks/quickshell-services.bash; shares its globals.
 run_media_service_probe() {
-  local state_dir qs_pid rc=0 follow_pid follow_record real_jq
+  local state_dir qs_pid rc=0 follow_pid follow_record real_jq field
   printf 'quickshell-services: run_media_service_probe\n'
   state_dir=$(mktemp -d "${TMPDIR:-/tmp}/quickshell-media-service.XXXXXX")
   fixture_state_dirs+=("$state_dir")
@@ -38,14 +38,6 @@ model.write_text(text)
 PY
   : >"$state_dir/actions.log"
   mkfifo "$state_dir/follow.fifo"
-  jq -e '.selection == "bare playerctl default selection" and
-    (.scenarios.onePlayer.state.available | type == "boolean") and
-    (.scenarios.multipleDefaultPaused.state.players | length) >= 2 and
-    .scenarios.multipleDefaultPaused.expected.status == "Paused" and
-    .scenarios.disappearance.expectedAvailable == false and
-    (.expectedActions | type == "array") and
-    .forbiddenActionArg == "--player"' "$state_dir/policy.json" >/dev/null \
-    || fail 'media policy fixture is incomplete or invalid'
   jq '.scenarios.onePlayer.state' "$state_dir/policy.json" >"$state_dir/player.json"
 
   real_jq=$(command -v jq)
@@ -75,6 +67,12 @@ PY
     || fail 'media fixture did not route exactly one expected action per gesture'
   ! rg -F -q -- "$(jq -r '.forbiddenActionArg' "$state_dir/policy.json")" "$state_dir/playerctl-calls.log" \
     || fail 'media actions invented an explicit player selector'
+  # playerctl --follow prints only when its formatted line changes, so a format
+  # without the track fields misses track changes while playing.
+  for field in status title artist album; do
+    rg -q -- "^--follow .*$field" "$state_dir/playerctl-calls.log" \
+      || fail "the follow format does not change with the $field"
+  done
   [ ! -s "$state_dir/playerctl-overlap.log" ] \
     || fail 'media fixture observed overlapping snapshot or action commands'
   ! rg -n 'TypeError|ReferenceError|Failed to load configuration|ERROR:' "$state_dir/quickshell.log" \
@@ -96,6 +94,9 @@ PY
 run_cava_service_probe() {
   local mode state_dir qs_pid rc=0 record pid expected_config fixture_path tool
   printf 'quickshell-services: run_cava_service_probe\n'
+  [ "$(sed -n 's/^bars = //p' "$repo_root/home/configs/quickshell/cava-bar.conf")" = \
+    "$(sed -n 's/^var barCount = \(.*\);$/\1/p' "$repo_root/home/configs/quickshell/services/internal/CavaParser.js")" ] \
+    || fail 'CavaParser.js and cava-bar.conf disagree on the number of bars'
   for mode in normal destruction failed-start failed-start-cancel failed-start-destruction; do
     state_dir=$(mktemp -d "${TMPDIR:-/tmp}/quickshell-cava-service.XXXXXX")
     fixture_state_dirs+=("$state_dir")

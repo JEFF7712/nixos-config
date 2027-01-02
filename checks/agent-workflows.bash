@@ -12,16 +12,6 @@ require_executable() {
   fi
 }
 
-require_match() {
-  local pattern=$1
-  local path=$2
-
-  if ! rg -q "$pattern" "$path"; then
-    echo "missing pattern in $path: $pattern" >&2
-    exit 1
-  fi
-}
-
 require_executable checks/agent-invariants.bash
 require_executable home/scripts/new-nixos-module
 require_executable home/scripts/new-home-module
@@ -72,13 +62,29 @@ NIXOS_REPO_ROOT="$tmpdir" home/scripts/new-home-module test-tool >/dev/null
 nixos_module="$tmpdir/modules/nixos/test-service.nix"
 home_module="$tmpdir/modules/home-manager/test-tool.nix"
 
-require_match 'options\.test-service\.enable = lib\.mkEnableOption "test-service";' "$nixos_module"
-require_match 'config = lib\.mkIf config\.test-service\.enable' "$nixos_module"
-require_match 'environment\.systemPackages' "$nixos_module"
+# The option must exist, be named after the module, and gate the whole config.
+assert_scaffold() {
+  local module=$1 name=$2 packages=$3 result
+  result=$(nix-instantiate --eval --strict --json --expr "
+    let
+      module = import $module {
+        pkgs = { };
+        lib = {
+          mkEnableOption = name: name;
+          mkIf = condition: content: { inherit condition content; };
+        };
+        config.$name.enable = \"gate\";
+      };
+    in
+    [ module.options.$name.enable module.config.condition module.config.content.$packages ]")
+  if [ "$result" != "[\"$name\",\"gate\",[]]" ]; then
+    echo "scaffolded module $name evaluates to $result" >&2
+    exit 1
+  fi
+}
 
-require_match 'options\.test-tool\.enable = lib\.mkEnableOption "test-tool";' "$home_module"
-require_match 'config = lib\.mkIf config\.test-tool\.enable' "$home_module"
-require_match 'home\.packages' "$home_module"
+assert_scaffold "$nixos_module" test-service environment.systemPackages
+assert_scaffold "$home_module" test-tool home.packages
 
 if NIXOS_REPO_ROOT="$tmpdir" home/scripts/new-nixos-module test-service >/dev/null 2>&1; then
   echo "new-nixos-module overwrote an existing module" >&2

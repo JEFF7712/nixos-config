@@ -1,12 +1,16 @@
 import io
 import json
+import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-import usage
+# Only StreamController ships loguru.
+sys.modules.setdefault("loguru", Mock())
+
+import usage  # noqa: E402
 
 
 class UsageTests(unittest.TestCase):

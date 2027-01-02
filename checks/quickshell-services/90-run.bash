@@ -1,8 +1,6 @@
 # shellcheck shell=bash
 # Sourced by checks/quickshell-services.bash; shares its globals.
 assert_fixture_identity_guards
-assert_shell_wiring
-assert_variant_topbar_bindings_are_root_qualified
 
 run_unit_tests
 
@@ -30,7 +28,7 @@ power_pid=$!
   run_niri_service_probe
   run_network_native_construction_probe
   run_bluetooth_native_construction_probe
-  run_popup_only_composition_probe
+  run_shell_probe
 ) &
 native_pid=$!
 

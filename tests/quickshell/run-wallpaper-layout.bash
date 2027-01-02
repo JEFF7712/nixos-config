@@ -2,7 +2,6 @@
 set -euo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-iris-python "$repo_root/tests/quickshell/test_wallpaper_layout.py"
 
 fixture_dir=$(mktemp -d "${TMPDIR:-/tmp}/quickshell-wallpaper-layout.XXXXXX")
 trap 'rm -rf -- "$fixture_dir"' EXIT

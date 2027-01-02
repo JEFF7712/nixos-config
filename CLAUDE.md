@@ -34,6 +34,7 @@ Merging does not change a running host; `docs/deployment.md` covers how it gets 
 - No `nix.gc` or `system.autoUpgrade`: `nh clean` and comin own those.
 - Put mutable desktop config under `home/configs/` or `home/scripts/`, not inline in modules, and check `lib/desktop-profiles/` for a helper before adding profile file logic.
 - Use the `mcp-nixos` tools for package and option questions. nix-agent tools read the main checkout, not your worktree.
+- Follow [TESTS.md](TESTS.md) whenever you create, change or review a test.
 - When something here misled you or cost you time, fix it in the same change: a check if it can be tested, otherwise the doc line.
 
 ## How it behaves

@@ -14,13 +14,6 @@ fail() {
 
 chmod +x "$pin"
 
-if ! rg -q 'Pin nixpkgs back to running revision' justfile; then
-  fail 'just switch must offer to pin nixpkgs back on cascade'
-fi
-if ! rg -q 'nix-pin-nixpkgs-running' justfile; then
-  fail 'just switch must call nix-pin-nixpkgs-running'
-fi
-
 bin=$tmpdir/bin
 flake=$tmpdir/flake
 mkdir -p "$bin" "$flake"

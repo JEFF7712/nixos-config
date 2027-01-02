@@ -1,14 +1,11 @@
 #!/usr/bin/env bash
-# Run a command with a Wayland display: the caller's, or a throwaway headless
-# sway, so the popup probe also works on the VMs.
+# Run a command in a throwaway headless sway with two screens, so the shell
+# probe works on the VMs and opens nothing on the desktop.
 set -euo pipefail
 
-if [ -n "${WAYLAND_DISPLAY:-}" ]; then
-  exec "$@"
-fi
-
 state_dir=$(mktemp -d)
-WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
+unset WAYLAND_DISPLAY
+WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2 WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
   sway --verbose --config /dev/null >"$state_dir/log" 2>&1 &
 sway_pid=$!
 trap 'kill "$sway_pid" 2>/dev/null || true; wait "$sway_pid" 2>/dev/null || true; rm -rf "$state_dir"' EXIT
