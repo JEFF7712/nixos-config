@@ -90,6 +90,12 @@ sessions. Apply unit changes with
 `systemctl --user restart claude-remote-control claude-remote-control-workspace`
 when no session is active.
 
+The units come from `modules/home-manager/claude-remote-control.nix`. The
+laptop uses the same module for `~/projects`, `~/nixos` and `~/homelab`, with
+the permission mode from its Claude settings. It does not idle-suspend on AC so
+that those servers stay reachable; battery idle and closing the lid still
+suspend it.
+
 ## Browser and screenshots
 
 The VM enables `agent-browser` in `home/rupan/vm.nix`. The Nix lock pins

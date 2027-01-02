@@ -13,6 +13,15 @@
     inputs.stasis.homeModules.default
   ];
 
+  claude-remote-control.servers = {
+    claude-remote-control-projects.directory = "projects";
+    claude-remote-control-nixos.directory = "nixos";
+    claude-remote-control-homelab = {
+      directory = "homelab";
+      spawn = "worktree";
+    };
+  };
+
   services.voxtype = {
     enable = true;
     # Types the words still in flight when recording stops (upstream #804) and
@@ -129,14 +138,11 @@
         suspend_inhibit_apps [ ]
         prepare_sleep_command "/home/rupan/.local/bin/lock-screen"
         lid_close_action "/home/rupan/.local/bin/lid-close-action"
+        # No suspend on AC: Claude Remote Control must stay reachable.
         ac:
           lock_screen:
             timeout 300
             command "/home/rupan/.local/bin/lock-screen"
-          end
-          suspend:
-            timeout 600
-            command "systemctl suspend"
           end
         end
         battery:
