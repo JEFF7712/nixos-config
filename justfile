@@ -226,7 +226,7 @@ switch host="laptop":
   set -euo pipefail
   case '{{host}}' in
     laptop) max_jobs=2; build_cores=8 ;;
-    vm) max_jobs=1; build_cores=2 ;;
+    vm|vm2) max_jobs=1; build_cores=2 ;;
     *) echo "unsupported switch target: {{host}}" >&2; exit 1 ;;
   esac
   lock="${TMPDIR:-/tmp}/nixos-switch.lock"
