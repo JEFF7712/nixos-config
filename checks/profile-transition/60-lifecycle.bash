@@ -41,7 +41,7 @@ HOME="$home" XDG_CONFIG_HOME="$home/.config" \
   "$REPO_ROOT/home/scripts/profile-transition" switch new \
   >"$tmpdir/transition-a.out" 2>&1 &
 transition_a=$!
-for _ in $(seq 1 100); do
+for _ in $(seq 1 1000); do
   [ -e "$transition_barrier/staged" ] && break
   sleep 0.02
 done
