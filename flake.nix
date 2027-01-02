@@ -358,6 +358,7 @@
             laptop = mkSystem "laptop" "rupan" ./home/rupan/laptop.nix;
             iso = mkSystem "iso" "rupan" ./home/rupan/iso.nix;
             vm = mkSystem "vm" "developer" ./home/rupan/vm.nix;
+            vm2 = mkSystem "vm2" "developer" ./home/rupan/vm.nix;
           };
         };
     };

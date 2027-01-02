@@ -1,13 +1,20 @@
-# Rupan's development VM
+# Rupan's development VMs
 
 `nixosConfigurations.vm` is the headless NixOS guest on `homelab-04`.
 The hypervisor definition and isolated network belong to the homelab repository.
-Sam's `agent-sam` guest and Akshath's `omarchy-akshath` guest are separate owners
-and must not be redefined, restarted, or have their disks touched by this workflow.
+Sam's `agent-sam` guest has a separate owner and must not be redefined,
+restarted, or have its disks touched by this workflow.
+
+`nixosConfigurations.vm2` is a second guest on `homelab-05` with the same
+software, users and credentials. `hosts/vm2/configuration.nix` changes only its
+identity: hostname `vm2`, MAC `02:00:00:10:00:0a`, address `172.31.10.10/30` and
+gateway `172.31.10.9`. It has 4 virtual CPUs and 8 GiB RAM. Everything below
+applies to both; replace `vm` with `vm2` in build and switch commands, and
+`10.0.30.14` with `10.0.30.15` when connecting.
 
 The guest keeps the existing `developer` SSH username, MAC `02:00:00:10:00:02`,
-address `172.31.10.2/30`, and gateway `172.31.10.1`. It has 2 virtual CPUs, 10 GiB
-RAM, the existing 100 percent whole-domain CPU limit, and a 256 GiB disk.
+address `172.31.10.2/30`, and gateway `172.31.10.1`. It has 6 virtual CPUs, 10 GiB
+RAM, a 600 percent whole-domain CPU limit, and a 256 GiB disk.
 It is not a cluster node and has no host filesystem shares. Since 2026-10-26 it
 is a full operator workstation equivalent to the laptop: the homelab runbook
 `docs/runbooks/agent-workspaces.md` lists the credentials it holds, its
