@@ -73,6 +73,18 @@ diff-check' \
 
 assert_selection 'diff-check' docs/vm.md
 
+assert_selection 'check-agent-docs
+check-agent-workflows
+shell-check
+diff-check' \
+  hooks/before-shell
+
+assert_selection 'fmt-check
+eval vm
+eval vm2
+diff-check' \
+  hosts/vm/configuration.nix
+
 assert_selection 'fmt-check
 plymouth-theme-check
 build laptop

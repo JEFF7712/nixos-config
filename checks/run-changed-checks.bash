@@ -16,13 +16,22 @@ classify() {
   local path=$1
 
   case "$path" in
-    flake.nix | flake.lock | */flake.nix | */flake.lock | justfile | treefmt.nix | treefmt.toml | \
-      checks/* | hooks/* | .claude/* | .codex/* | .cursor/*)
+    flake.nix | flake.lock | */flake.nix | */flake.lock | justfile | treefmt.nix | treefmt.toml)
       full=1
       return
       ;;
-    AGENT_MAP.md | AGENTS.md | CLAUDE.md | \
-      docs/agent-self-improvement.md)
+    # Nix never reads these, so they cannot change a host.
+    hooks/* | .claude/* | .codex/* | .cursor/* | .mcp.json | checks/agent-*.bash | \
+      checks/check-changed.bash | checks/run-changed-checks.bash)
+      add check-agent-docs
+      add check-agent-workflows
+      add shell-check
+      ;;
+    checks/*)
+      full=1
+      return
+      ;;
+    AGENT_MAP.md | AGENTS.md | CLAUDE.md | .agents/*)
       add check-agent-docs
       ;;
     README.md | docs/* | *.md | .gitignore | LICENSE*)
@@ -73,6 +82,15 @@ classify() {
       add fmt-check
       add build-iso
       add 'eval iso'
+      ;;
+    hosts/vm/* | home/rupan/vm.nix)
+      add fmt-check
+      add 'eval vm'
+      add 'eval vm2'
+      ;;
+    hosts/vm2/*)
+      add fmt-check
+      add 'eval vm2'
       ;;
     hosts/laptop/* | home/rupan/laptop.nix)
       add fmt-check
@@ -172,6 +190,8 @@ else
     eval-vm \
     'eval laptop' \
     'eval iso' \
+    'eval vm' \
+    'eval vm2' \
     eval-all \
     check-profiles; do
     if [ -n "${selected[$command]:-}" ]; then
@@ -194,6 +214,8 @@ for command in "${commands[@]}"; do
     eval-vm) just eval-vm ;;
     'eval laptop') just eval laptop ;;
     'eval iso') just eval iso ;;
+    'eval vm') just eval vm ;;
+    'eval vm2') just eval vm2 ;;
     diff-check) just diff-check "${CHECK_CHANGED_BASE:-}" ;;
     *) just "$command" ;;
   esac

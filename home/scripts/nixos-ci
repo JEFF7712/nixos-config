@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Show the Woodpecker runs for a commit, with the log of each failing step."""
+
+import argparse
+import base64
+import json
+import os
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+SERVER = os.environ.get("WOODPECKER_SERVER", "http://ci.internal:8000")
+TOKEN_FILE = Path.home() / ".config/woodpecker/token"
+REPOSITORY = "JEFF7712/nixos-config"
+FAILED = {"failure", "error", "killed"}
+
+
+def call(path):
+    token = os.environ.get("WOODPECKER_TOKEN") or TOKEN_FILE.read_text()
+    request = urllib.request.Request(
+        f"{SERVER}/api{path}", headers={"Authorization": f"Bearer {token.strip()}"}
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.load(response)
+
+
+def git(*args):
+    return subprocess.run(
+        ["git", *args], capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+def resolve(target, pr):
+    if pr is not None:
+        found = git("ls-remote", "origin", f"refs/pull/{pr}/head")
+        if not found:
+            raise LookupError(f"no pull request {pr}")
+        return found.split()[0]
+    return git("rev-parse", "--verify", f"{target}^{{commit}}")
+
+
+def step_log(repo, number, step):
+    entries = call(f"/repos/{repo}/logs/{number}/{step}") or []
+    return [
+        base64.b64decode(entry.get("data") or "").decode(errors="replace").rstrip("\n")
+        for entry in entries
+    ]
+
+
+def show(repo, number, args):
+    """Print one run; return whether it failed and whether --step was found."""
+    run = call(f"/repos/{repo}/pipelines/{number}")
+    print(f"#{number} {run['event']} {run['status']} {run['commit'][:12]}")
+    steps = [
+        step for flow in run.get("workflows") or [] for step in flow.get("children") or []
+    ]
+    found = False
+    for step in steps:
+        print(f"  {step['name']}: {step['state']}")
+    for step in steps:
+        if step["name"] == args.step if args.step else step["state"] in FAILED:
+            found = True
+            lines = step_log(repo, number, step["id"])
+            if not args.step:
+                # Validator steps echo themselves as one enormous line.
+                lines = [line[:500] for line in lines[-args.tail :]]
+            print(f"--- {step['name']} ({step['state']})")
+            print("\n".join(lines))
+    return run["status"] in FAILED, found
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="just ci", description=__doc__)
+    parser.add_argument("target", nargs="?", default="HEAD", help="branch or commit")
+    parser.add_argument("--pr", type=int, help="use the head of this pull request")
+    parser.add_argument("--step", help="print this step's whole log, failed or not")
+    parser.add_argument("--tail", type=int, default=60, help="log lines per failure")
+    args = parser.parse_args()
+    try:
+        sha = resolve(args.target, args.pr)
+        repo = call(f"/repos/lookup/{REPOSITORY}")["id"]
+        recent = call(f"/repos/{repo}/pipelines?perPage=50")
+        numbers = [run["number"] for run in recent if run["commit"] == sha]
+        if not numbers:
+            raise LookupError(f"no CI run for {sha[:12]} in the latest 50; was it pushed?")
+        results = [show(repo, number, args) for number in numbers]
+    except subprocess.CalledProcessError as error:
+        print(f"ci: {error.stderr.strip()}", file=sys.stderr)
+        return 2
+    except (LookupError, OSError, urllib.error.URLError) as error:
+        print(f"ci: {error}", file=sys.stderr)
+        return 2
+    if args.step and not any(found for _, found in results):
+        print(f"ci: no step named {args.step}", file=sys.stderr)
+        return 2
+    return int(any(failed for failed, _ in results))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

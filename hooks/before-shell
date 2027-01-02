@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Before a shell command: deny shotgun git add, and rewrite git diff so
-# difftastic does not break patch parsing. Shared by Cursor, Claude, and Codex.
+# Before a shell command: send activation to `just switch` from any directory;
+# inside this repo also deny shotgun git add, steer raw builds, and rewrite git
+# diff so difftastic does not break patch parsing.
+# Shared by Cursor, Claude, and Codex.
 set -euo pipefail
 # shellcheck source=common.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/common.sh"
@@ -9,78 +11,16 @@ agent_hooks_load || {
   printf '%s\n' '{}'
   exit 0
 }
-agent_hooks_in_repo_cwd || agent_hooks_ok_exit
-
 cmd=$(agent_hooks_shell_command)
 [ -n "$cmd" ] || agent_hooks_ok_exit
 
-# $1 is one shell segment. Prints the MCP redirect message and returns 0
-# when the segment is a local Nix operation covered by the nix-agent MCP
-# server. Remote-target operations (--target-host, --use-remote-sudo) are
-# never matched: privileged MCP tools reject remote refs by design.
-agent_hooks_nix_redirect_segment() {
-  local segment=$1 words
-  segment=$(agent_hooks_strip_env_prefix "$(agent_hooks_trim "$segment")")
-  segment=${segment#sudo }
-  segment=$(agent_hooks_trim "$segment")
-  case "$segment" in
-    *--target-host* | *--use-remote-sudo*) return 1 ;;
-  esac
-  read -r -a words <<<"$segment" || return 1
-  [ "${#words[@]}" -gt 1 ] || return 1
-  case "${words[0]} ${words[1]}" in
-    "nixos-rebuild switch" | "nixos-rebuild boot" | "nixos-rebuild test")
-      agent_hooks_switch_message
-      return 0
-      ;;
-    "nh os")
-      case "${words[2]:-}" in
-        switch | boot | test)
-          agent_hooks_switch_message
-          return 0
-          ;;
-      esac
-      return 1
-      ;;
-    "nixos-rebuild dry-activate" | "nixos-rebuild build")
-      printf '%s' "Use the nix-agent MCP tool instead of shell: check(\"dry-activate\") previews, build() builds without activating. Raw nixos-rebuild output bypasses the structured envelope."
-      return 0
-      ;;
-    "home-manager switch")
-      agent_hooks_switch_message
-      return 0
-      ;;
-    "home-manager build")
-      printf '%s' "Home Manager is integrated into the NixOS configuration in this repo; use the nix-agent MCP build() tool (default mode=\"nixos\") or \`just build\` instead of standalone home-manager."
-      return 0
-      ;;
-    "nix build")
-      case "$segment" in
-        *toplevel* | *activationPackage*)
-          printf '%s' "Use the nix-agent MCP tool instead of shell: build() builds the closure and carries failed_derivation on failure. Raw nix build output bypasses the structured envelope."
-          return 0
-          ;;
-      esac
-      return 1
-      ;;
-    *)
-      return 1
-      ;;
-  esac
-}
-
-# True when any &&/||/;/| segment is a covered local Nix operation. Prints
-# the first redirect message.
-agent_hooks_nix_redirect() {
-  local segment message
-  while IFS= read -r segment; do
-    if message=$(agent_hooks_nix_redirect_segment "$segment"); then
-      printf '%s' "$message"
-      return 0
-    fi
-  done < <(agent_hooks_shell_segments "$1")
-  return 1
-}
+# Activation changes this machine whatever the working directory, so it is
+# checked before the in-repo policies.
+if agent_hooks_any_segment agent_hooks_is_activation_segment "$cmd"; then
+  agent_hooks_emit_deny "$(agent_hooks_switch_message)"
+  exit 0
+fi
+agent_hooks_in_repo_cwd || agent_hooks_ok_exit
 
 if agent_hooks_is_shotgun_git_add "$cmd"; then
   agent_hooks_emit_deny \
@@ -90,7 +30,7 @@ fi
 
 if agent_hooks_needs_no_ext_diff "$cmd"; then
   rewritten=$(agent_hooks_rewrite_no_ext_diff "$cmd")
-  if [ "$rewritten" != "$cmd" ] && agent_hooks_emit_rewrite_command "$rewritten"; then
+  if agent_hooks_is_read_only "$cmd" && [ "$rewritten" != "$cmd" ] && agent_hooks_emit_rewrite_command "$rewritten"; then
     exit 0
   fi
   agent_hooks_emit_deny \
@@ -98,8 +38,9 @@ if agent_hooks_needs_no_ext_diff "$cmd"; then
   exit 0
 fi
 
-if redirect=$(agent_hooks_nix_redirect "$cmd"); then
-  agent_hooks_emit_deny "$redirect"
+if agent_hooks_any_segment agent_hooks_is_raw_build_segment "$cmd"; then
+  agent_hooks_emit_deny \
+    "Build with \`just build <host>\` (this checkout) or preview with \`just plan <host>\`. nix-agent build() and check(\"dry-activate\") return structured failures, but they always use the main checkout, not a worktree."
   exit 0
 fi
 agent_hooks_ok_exit

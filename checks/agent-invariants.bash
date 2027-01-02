@@ -12,7 +12,7 @@ fail() {
 
 is_allowed_hardcoded_repo_path() {
   case "$1" in
-    .mcp.json | hosts/iso/configuration.nix)
+    hosts/iso/configuration.nix)
       return 0
       ;;
     # programs.nix-agent.flake is lib.types.path, so it cannot use the

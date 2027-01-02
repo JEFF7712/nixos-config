@@ -3,7 +3,7 @@
 # the mutable ~/.claude/settings.json; deny rules and hooks there still apply.
 { config, lib, ... }:
 {
-  options.claude-permissions.enable = lib.mkEnableOption "Claude Code's shared permission mode" // {
+  options.claude-permissions.enable = lib.mkEnableOption "managed Claude Code permissions" // {
     default = true;
   };
 

@@ -29,10 +29,10 @@ This repo is the source of truth for my NixOS system, home-manager setup, deskto
 
 ## Working With AI Agents
 
-This repo is heavily optimized for working with coding agents, and it ships an agent interface as first-class infrastructure:
+Coding agents do all the work in this repo:
 
-- `AGENT_MAP.md` - routing table mapping each task to the files to inspect, edit, and the command that validates it; read before broad search.
-- `just agent-context` - prints repo state, hosts, active profile, and the right validation command for the change at hand. Agent SessionStart hooks inject this automatically; the recipe is for humans and debugging.
-- Machine-checked conventions in `checks/agent-*.bash` (hardcoded paths, module option shape, dangling refs, scaffold round-trips), enforced in CI, not just docs.
-- `new-nixos-module` / `new-home-module` scaffolds for the auto-discovered module trees.
-- Friction-triggered self-improvement (`docs/agent-self-improvement.md`): agents harden the repo's own interface when they hit a hurdle.
+- `CLAUDE.md` (also `AGENTS.md`) - delivery, commands, and rules that cannot be read from the code.
+- `AGENT_MAP.md` - where each area lives.
+- `hooks/` - shared by Claude, Codex, and Cursor: route activation through `just switch`, block bulk staging, and format and parse-check edits.
+- `checks/` - conventions as tests; `just check-changed` picks the ones a change needs.
+- `just ship` and `just ci` - deliver a branch, and read the log when CI fails.
