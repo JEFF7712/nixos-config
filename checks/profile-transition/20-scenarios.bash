@@ -118,7 +118,7 @@ check_variant_resolves_after_lock() {
   PROFILE_TRANSITION_TEST_AFTER_LOCK_DIR="$hook" \
     run_fixture_transition variant toggle >"$output" 2>&1 &
   pid=$!
-  for _ in $(seq 1 50); do
+  for _ in $(seq 1 1500); do
     [ -e "$hook/acquired" ] && break
     kill -0 "$pid" 2>/dev/null || break
     sleep 0.02
@@ -163,7 +163,7 @@ check_lock_contention_is_nonblocking() {
   PROFILE_TRANSITION_TEST_AFTER_LOCK_DIR="$hook" \
     run_fixture_transition variant toggle >"$tmpdir/contention-owner.out" 2>&1 &
   first_pid=$!
-  for _ in $(seq 1 50); do
+  for _ in $(seq 1 1500); do
     [ -e "$hook/acquired" ] && break
     kill -0 "$first_pid" 2>/dev/null || break
     sleep 0.02

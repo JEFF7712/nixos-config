@@ -8,7 +8,7 @@ fmt-check:
   nix fmt -- --fail-on-change --no-cache
 
 shell-check:
-  git grep -IlE '^#!.*\b(bash|sh|dash|ksh)\b|^# shellcheck shell=bash' -- home/scripts checks hooks | xargs -r shellcheck -S error
+  git grep -IlE '^#!.*\b(bash|sh|dash|ksh)\b|^# shellcheck shell=bash' -- home/scripts checks hooks | xargs -r -P 4 -n 20 shellcheck -S error
 
 lid-close-check:
   bash checks/lid-close-action.bash
@@ -20,20 +20,18 @@ wallpaper-script-check: _profile-transition _wallpaper-checks
 _profile-transition:
   bash checks/profile-transition.bash
 
-# The VMs have neither matugen nor iris-python; take both from the flake.
+# The VMs have neither matugen nor iris-python; take both from the flake. The
+# flake's scripts check has them on PATH and cannot run nix shell.
 [private]
 _wallpaper-checks:
-  nix shell --inputs-from . nixpkgs#matugen .#iris-python -c bash -euc 'for check in "$@"; do bash "checks/$check.bash"; done' _ \
-    wallpaper-scripts \
-    iris-render \
-    temperature-render \
-    sharp-matugen \
-    merge-ini-section \
-    spicetify-theme \
-    profile-manifest \
-    lock-screen \
-    profile-gsettings \
-    kitty-agent-colors
+  #!/usr/bin/env bash
+  set -euo pipefail
+  tools=(nix shell --inputs-from . nixpkgs#matugen .#iris-python -c)
+  if command -v matugen iris-python >/dev/null; then tools=(env); fi
+  printf '%s\n' wallpaper-scripts iris-render temperature-render sharp-matugen \
+    merge-ini-section spicetify-theme profile-manifest lock-screen \
+    profile-gsettings kitty-agent-colors |
+    "${tools[@]}" xargs -P 4 -I{} bash checks/{}.bash
 
 check-local-bin:
   bash checks/local-bin-rot.bash
@@ -50,7 +48,7 @@ get-config-check:
   bash checks/get-config.bash
 
 claude-close-archived-check:
-  nix shell --inputs-from . nixpkgs#tmux nixpkgs#python3 -c bash checks/claude-close-archived.bash
+  bash checks/claude-close-archived.bash
 
 check-agent-docs:
   bash checks/agent-docs.bash
@@ -70,7 +68,11 @@ plymouth-theme-check:
   bash checks/plymouth-theme.bash
 
 qml-lint:
-  nix shell --inputs-from . nixpkgs#qt6.qtdeclarative -c qmllint \
+  #!/usr/bin/env bash
+  set -euo pipefail
+  lint=(nix shell --inputs-from . nixpkgs#qt6.qtdeclarative -c qmllint)
+  if command -v qmllint >/dev/null; then lint=(qmllint); fi
+  "${lint[@]}" \
     --import disable \
     --unqualified disable \
     --unresolved-type disable \
@@ -130,11 +132,13 @@ check-changed-test:
 diff-check base="HEAD":
   bash checks/run-whitespace-check.bash '{{base}}'
 
+# check-local-bin also runs here because only the real home has files to scan.
 [parallel]
-check: _source-checks wallpaper-script-check quickshell-test flake-check
+check: fmt-check check-local-bin diff-check quickshell-test flake-check
 
-[private]
-_source-checks: check-agent-docs check-agent-workflows impermanence-check plymouth-theme-check check-local-bin check-flake-update network-check get-config-check claude-close-archived-check fmt-check shell-check lid-close-check qml-lint diff-check
+# What `nix flake check` runs in its `scripts` check, which CI builds.
+[parallel]
+source-checks: check-agent-docs check-agent-workflows shell-check check-flake-update network-check get-config-check claude-close-archived-check impermanence-check check-local-bin lid-close-check qml-lint plymouth-theme-check wallpaper-script-check
 
 # Laptop eval (iets, tracing-cached) only when changes can affect eval;
 # QUICK_FORCE_EVAL=1 forces it. Run once per batch of edits.
