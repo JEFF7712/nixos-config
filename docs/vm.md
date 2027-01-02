@@ -71,6 +71,10 @@ Neither sets `--capacity`, so Claude's default of 32 sessions per server
 applies; the practical limit is the guest's RAM. Sessions run with
 `bypassPermissions`, matching the Codex daemon.
 
+The Codex daemon is runtime state, not a unit: install it once per guest with
+`codex app-server daemon bootstrap --remote-control`, and run
+`codex app-server daemon start` after a guest reboot.
+
 Claude must trust a directory before a server can run there: run `claude` in
 it once and accept the prompt. The servers use the developer's Claude login
 (runtime data); if it lapses, run `claude` once interactively and restart both.
@@ -162,9 +166,9 @@ No unattended update service or laptop deployment branch controls this host.
 
 ## T3 Code and GPU jobs
 
-Home Manager runs the pinned T3 server on loopback, port 3774 on the VM
-and 3773 on the laptop. The laptop forwards 3774 over the existing vm SSH
-alias. Keep the desktop's embedded environment disabled when using these
+Home Manager runs the pinned T3 server on loopback, port 3774 on each VM
+and 3773 on the laptop. The laptop reaches `vm` at 3774 and `vm2` at 3775
+through tunnels over their SSH aliases. Keep the desktop's embedded environment disabled when using these
 services. Use NixOS to update the server and desktop together. T3 account
 links, project data and provider credentials remain in the user's home.
 Check both endpoints after a switch and check T3 Connect separately.

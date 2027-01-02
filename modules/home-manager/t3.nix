@@ -7,6 +7,15 @@
 let
   laptop = config.ai-tools.desktop;
   lab = if laptop then "homelab" else "workspace/homelab";
+  tunnel = host: localPort: {
+    Unit.Description = "T3 Code ${host} private tunnel";
+    Service = {
+      ExecStart = "${pkgs.openssh}/bin/ssh -NT -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -L 127.0.0.1:${toString localPort}:127.0.0.1:3774 ${host}";
+      Restart = "always";
+      RestartSec = 20;
+    };
+    Install.WantedBy = [ "default.target" ];
+  };
 in
 {
   options.ai-tools.t3Port = lib.mkOption {
@@ -56,15 +65,8 @@ in
         };
         Install.WantedBy = [ "default.target" ];
       };
-      t3-vm-tunnel = lib.mkIf laptop {
-        Unit.Description = "T3 Code VM private tunnel";
-        Service = {
-          ExecStart = "${pkgs.openssh}/bin/ssh -NT -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -L 127.0.0.1:3774:127.0.0.1:3774 vm";
-          Restart = "always";
-          RestartSec = 20;
-        };
-        Install.WantedBy = [ "default.target" ];
-      };
+      t3-vm-tunnel = lib.mkIf laptop (tunnel "vm" 3774);
+      t3-vm2-tunnel = lib.mkIf laptop (tunnel "vm2" 3775);
     };
   };
 }
