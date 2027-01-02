@@ -74,6 +74,13 @@
       extraConfig = ''
         set -g mouse on
         set -g destroy-unattached off
+        # Let pane applications copy, both directly and through passthrough.
+        set -s set-clipboard on
+        set -g allow-passthrough on
+        # Mosh drops OSC 52 without an explicit "c" selection, which tmux leaves
+        # empty. %p1 is consumed at zero width because tmux rejects a string
+        # that skips a parameter.
+        set -as terminal-overrides ',xterm*:Ms=\E]52;c%p1%.0s;%p2%s\007'
       '';
     };
     git = {
