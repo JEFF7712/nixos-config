@@ -31,8 +31,8 @@ run_power_service_probe() {
   qs_pid=$!
   register_fixture_qs "$qs_pid"
   wait_for_path "$state_dir/ready" 10 || fail 'power fixture did not become ready'
-  # Longer than the fixture's own 35s limit, which reports the stuck phase.
-  wait_for_process "$qs_pid" 45 || rc=$?
+  # Long enough for the fixture's own 35s-per-phase limit to report the phase.
+  wait_for_process "$qs_pid" 60 || rc=$?
   if ((rc != 0)); then
     sed -n '1,240p' "$state_dir/quickshell.log" >&2
     fail "power fixture exited unsuccessfully or timed out (rc=${rc})"
