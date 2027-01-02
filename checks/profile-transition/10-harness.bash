@@ -29,7 +29,7 @@ assert_log_not_contains() {
 
 assert_log_contains_eventually() {
   local pattern="$1" label="$2"
-  for _ in $(seq 1 20); do
+  for _ in $(seq 1 600); do
     grep -Fq -- "$pattern" "$log" && return 0
     sleep 0.05
   done

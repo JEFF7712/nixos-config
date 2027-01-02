@@ -94,7 +94,6 @@ diff-check' \
 assert_selection 'check' flake.lock
 assert_selection 'check' justfile
 assert_selection 'check' checks/profile-transition.bash
-assert_selection 'check' .github/workflows/check.yml
 assert_selection 'check' home/configs/unknown/new-format.conf
 
 if CHECK_CHANGED_BASE=refs/heads/check-changed-missing \

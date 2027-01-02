@@ -16,8 +16,7 @@ classify() {
   local path=$1
 
   case "$path" in
-    flake.nix | flake.lock | */flake.nix | */flake.lock | justfile | treefmt.nix | treefmt.toml | \
-      .github/workflows/*)
+    flake.nix | flake.lock | */flake.nix | */flake.lock | justfile | treefmt.nix | treefmt.toml)
       full=1
       return
       ;;

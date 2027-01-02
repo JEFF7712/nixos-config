@@ -8,7 +8,7 @@ Work in your own worktree, since other agents share this checkout: `git worktree
 
 Commit history here is disposable: when asked to commit, commit freely (batching unrelated changes is fine). Relaxes the global commit rules for this repo only. A request to deliver, land, or ship a change authorizes `just ship` end to end: push the branch, open the PR, merge once Woodpecker is green, sync `main`. Never push to `main` directly or merge on red.
 
-Forgejo CI runs only formatting and `nix flake check`. The shell, hook, doc, and Quickshell tests run before the merge only through `just check-changed`, which `just ship` runs for you, so do not pass `--no-checks` to get past a failure.
+Forgejo CI runs formatting and `nix flake check`, whose `scripts` check runs the shell, hook, doc, and QML lint tests. It skips the flake for pull requests that touch only docs, QML, or check scripts, and never runs the Quickshell suite: before the merge those run only through `just check-changed`, which `just ship` runs for you, so do not pass `--no-checks` to get past a failure.
 
 Merging does not change a running host; `docs/deployment.md` covers how it gets there. Check the live behavior you changed, or say what you could not check from this machine.
 
