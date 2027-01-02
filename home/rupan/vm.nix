@@ -1,15 +1,35 @@
-{ config, pkgs, ... }:
+{
+  config,
+  inputs,
+  osConfig,
+  pkgs,
+  ...
+}:
 {
   imports = [
     ../../modules/home-manager/ai-tools.nix
     ../../modules/home-manager/agent-browser.nix
     ../../modules/home-manager/agent-config.nix
     ../../modules/home-manager/claude-remote-control.nix
+    ../../modules/home-manager/cli/cli-tools.nix
+    ../../modules/home-manager/cli/cli-toys.nix
+    ../../modules/home-manager/nixvim.nix
+    ../../modules/home-manager/repo-path.nix
+    ../../modules/home-manager/terminal.nix
     ../../modules/home-manager/t3.nix
+    inputs.nix-index-database.homeModules.nix-index
   ];
 
   agent-browser.enable = true;
   agentConfig.enable = true;
+  cli-tools.enable = true;
+  cli-toys.enable = true;
+  nixvim.enable = true;
+  terminal = {
+    enable = true;
+    desktop = false;
+    flakeHost = osConfig.networking.hostName;
+  };
 
   home = {
     username = "developer";
@@ -20,7 +40,6 @@
       git
       gpu-pool-cli
       gh
-      neovim
       ripgrep
       fd
       jq
@@ -59,11 +78,8 @@
   };
   programs = {
     home-manager.enable = true;
-    bash.enable = true;
-    fish = {
-      enable = true;
-      interactiveShellInit = "set fish_greeting";
-    };
+    nix-index.enable = true;
+    nix-index-database.comma.enable = true;
     direnv = {
       enable = true;
       nix-direnv.enable = true;
@@ -73,6 +89,7 @@
       terminal = "tmux-256color";
       historyLimit = 50000;
       extraConfig = ''
+        source-file -q ~/.config/tmux/profile-colors.conf
         set -g mouse on
         set -g destroy-unattached off
         # Let pane applications copy, both directly and through passthrough.
