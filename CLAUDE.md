@@ -1,61 +1,47 @@
-# CLAUDE.md
+# Agent guide
 
-Guidance for Claude Code working in this repo.
+NixOS flake with home-manager for `laptop` (the daily driver), `iso` (live installer), and `vm`/`vm2` (headless agent VMs, user `developer`). Agents do all the work here. `AGENT_MAP.md` says where each area lives and which doc covers it.
 
-## What This Is
+## Delivery
 
-NixOS flake-based system config for multiple hosts (`laptop`, `iso`, `vm`, `vm2`) with home-manager. Lives at `~/nixos`, single source of truth for system + user config. State version `25.11`.
-
-## Commands
-
-Recipes live in the `justfile` (`just` to list). Prefer them:
-
-```bash
-just switch        # build + switch through nh (resolved store path, root bypass)
-just dry           # dry-activate laptop config (resolved nixos-rebuild)
-just check-changed # checks selected from staged, unstaged, and untracked files; optional Git base argument
-just check         # full validation: agent docs/workflows + local-bin + flake-update + fmt-check + shell/lid-close/wallpaper + qml-lint + quickshell-test + flake check (host evals + laptop-safety + profiles) + git diff --check
-just fmt-check     # nix fmt --fail-on-change (mirrors CI; fails if anything is unformatted)
-just quick         # laptop eval via iets (skipped when no eval-relevant change) + git diff --check
-just eval [target] # eval a host's toplevel drvPath (default laptop)
-just plan [target] # preview local builds and downloads with iets (default laptop)
-just build [target]# realize a host's toplevel closure (default laptop) — catches build failures eval misses
-just build-iso     # build the live ISO
-just fmt           # nix fmt — runs nixfmt + statix + deadnix (treefmt-nix)
-just qml-lint      # qmllint for quickshell QML, with unresolved Quickshell/qmltypes noise disabled
-just update        # nix flake update
-
-nix develop .[#c|#python|#cbe|#ml|#homelab]          # dev shells (ml default)
-```
-
-## Agent Workflow
-
-Before broad repo search, read `AGENT_MAP.md` (routing, edit rules, validation, closeout). SessionStart injects `just agent-context` via `hooks/session-start`. `hooks/before-shell` denies shotgun `git add`, rewrites `git diff` to `--no-ext-diff`, and denies raw activation; `hooks/before-mcp` denies nix-agent `switch()`. Activate only with `just switch`. Run `just check-changed` before handoff.
+Work in your own worktree, since other agents share this checkout: `git worktree add .worktrees/<topic> -b <topic> origin/main`. Keep changes that are not yours.
 
 Commit history here is disposable: when asked to commit, commit freely (batching unrelated changes is fine). Relaxes the global commit rules for this repo only. A request to deliver, land, or ship a change authorizes `just ship` end to end: push the branch, open the PR, merge once Woodpecker is green, sync `main`. Never push to `main` directly or merge on red.
 
-## Architecture
+Forgejo CI runs only formatting and `nix flake check`. The shell, hook, doc, and Quickshell tests run before the merge only through `just check-changed`, which `just ship` runs for you, so do not pass `--no-checks` to get past a failure.
 
-`flake.nix` defines `laptop` (full: NVIDIA, gaming, heavy apps, VPN, stasis, LUKS2 plus btrfs plus impermanence via `disko.nix`), `iso` (lighter live image, auto-clones repo on boot), and `vm`/`vm2` (headless development VMs, `developer` user) via a `mkSystem` helper, using `flake-parts`. Each host has `hosts/<name>/configuration.nix` plus a home config under `home/rupan/`; the VM uses `vm.nix` and shares the laptop's pinned CLI tools through `ai-tools.nix` with `ai-tools.desktop = false`. See `docs/vm.md` for VM deployment. `laptop` also has `hardware-configuration.nix`, `base.nix` (nearly all config), `disko.nix`, and generated `resume-offset.nix`; `iso` has no `hardware-configuration.nix`.
+Merging does not change a running host; `docs/deployment.md` covers how it gets there. Check the live behavior you changed, or say what you could not check from this machine.
 
-**Modules** live in `modules/nixos/` (system) and `modules/home-manager/` (user). Most use the `lib.mkEnableOption` / `lib.mkIf config.<name>.enable` pattern, toggled per-host; profile modules in `modules/home-manager/profiles/` declare no options (they populate `desktopProfiles.profiles.<name>`). **Auto-discovered via `import-tree`**: dropping a new `.nix` file in either dir is enough to register it. Read the dir to see what exists; each module's option name matches its purpose.
+## Commands
 
-**Desktop profiles** (`modules/home-manager/profiles/`): runtime theme switching without rebuild. `sharp` (default, monochrome with wallpaper accent via matugen), `clean` (temperature-tinted), wallpaper-driven `tinted` (opaque, palette regenerated from the current wallpaper), static schemes (`nord`, `catppuccin`, `gruvbox`, `rosepine`, `everforest`) with dark/light variants, and `folio` (seg6/dotfiles port: runs the vendored `home/configs/quickshell-folio` shell via `bar = "folio"` / `folio-shell.service` instead of the repo bar). Each profile sets colors (GTK/Qt/kitty/fish/starship), cursor, wallpapers, niri visuals. Wallpaper theming picks an engine per profile via `colorEngine`, one of matugen (default), iris (used by `tinted`) or temperature. Managed at runtime by `home/scripts/`: `switch-profile <name>` and `toggle-variant`. The active profile and variant are plain files holding a name: `.config/desktop-profiles/{active,active-variant}`.
+| Need | Command |
+| --- | --- |
+| Check your change | `just check-changed [origin/main]`: picks the checks for the files you touched |
+| Format | `just fmt` |
+| Evaluate or build one host | `just eval <host>`, `just plan <host>` (what would build), `just build <host>` |
+| Deliver | `just ship` |
+| See why CI failed | `just ci` (also a branch, commit, `--pr N`, `--step NAME`) |
+| Activate on this machine | `just switch [host]` |
 
-**Out-of-store symlinks** (`mkOutOfStoreSymlink`), so **edits take effect without rebuild**:
-- `home/configs/` → real KDL/CSS/TOML/conf files in the home dir.
-- `home/scripts/` → `~/.local/bin/` (laptop only; iso uses a recursive store copy). Scripts resolve `repoPath` back via `readlink -f`.
+`just eval` is cached and takes seconds after the first run, but does not catch build failures: also run `just build <host>` for package, overlay, and input changes. `just check` runs everything; `just --list` has the rest.
 
-The `repoPath` option (default `$HOME/nixos`) drives these paths — keep it consistent.
+## Rules
 
-## Gotchas
+- Activate only with `just switch`, when the user asks for it. It takes the build lock, refuses toolchain rebuilds, and pauses comin. Hooks deny `nixos-rebuild`/`nh` activation and nix-agent `switch()`. Read `docs/deployment.md` before touching activation, sudo, comin, or publication.
+- Flakes see only git-tracked files. The edit hook stages files you create with an edit tool; run `git add <path>` for files created in the shell. Name files: `git add .` and `-A` are denied.
+- `modules/nixos/`, `modules/home-manager/` are imported automatically, so never add imports for them. Scaffold with `new-nixos-module <name>` or `new-home-module <name>`: kebab-case file, matching option, `mkEnableOption` + `mkIf`. Leave existing camelCase options alone. Profile modules declare no options.
+- Use `config.repoPath` for paths that must point at the checkout, never a literal home path.
+- No `nix.gc` or `system.autoUpgrade`: `nh clean` and comin own those.
+- Put mutable desktop config under `home/configs/` or `home/scripts/`, not inline in modules, and check `lib/desktop-profiles/` for a helper before adding profile file logic.
+- Use the `mcp-nixos` tools for package and option questions. nix-agent tools read the main checkout, not your worktree.
+- When something here misled you or cost you time, fix it in the same change: a check if it can be tested, otherwise the doc line.
 
-- Activation, sudo, deploys, GC, and publication: read `docs/deployment.md` first. Short version: `just switch` is the only activation path (switch flock against concurrent-build OOM, cascade guard, comin pause); only exact-ref `nixos-rebuild`/`nh` sudo is passwordless and agents have no interactive sudo; comin replaces commits that exist only locally; no `nix.gc`/`system.autoUpgrade`.
-- `just eval`/`eval-vm`/`check-laptop-safety` run through `iets eval` (from `ai-tools`; tracing cache makes repeat evals near-instant and edits re-evaluate what they touch). Real Nix stays the gate in `nix flake check`. `just quick` and `just check-changed` skip eval when no changed file can affect evaluation (docs, QML, most `home/scripts/`); run them once per batch of edits.
-- home-manager uses `backupFileExtension = "backup"`: activation renames conflicting existing files to `*.backup` instead of failing.
-- Overlays live in `overlays/` (imported by `flake.nix`): `local-packages`, `luciole`, `nix-vscode-extensions`, `orca-slicer`, `streamcontroller` (adds a niri backend for page auto-switching).
-- Quickshell bar work lives in `home/configs/quickshell*/`. `nix fmt` includes `qmlformat`; use `just qml-lint` for agent/manual checks. It intentionally disables unresolved import/type/property categories until Quickshell qmltypes/import metadata is wired up.
-- GPU: Intel iGPU + NVIDIA Prime offload, with a `performance` specialisation for sync mode (`modules/nixos/nvidia.nix`).
-- For NixOS/nixpkgs questions use the `mcp-nixos` MCP tools; training data lags nixpkgs.
-- Agent PDF reads need `pdftoppm` from `poppler-utils` and `file` for MIME checks. Ad-hoc: `nix-shell -p poppler-utils file`; permanent: `ai-tools.enable` includes both.
-- `.gitignore` excludes local tool state (`.claude`, `.codex`, `.pi`, `.superpowers`, `.venv`, `.worktrees`, build artifacts); `.muse/worktrees/` is in `.git/info/exclude`. `.mcp.json` is tracked (`nix-agent` + `mcp-nixos`). The activation pin is `programs.nix-agent.flake` on the wrapped binary; `.mcp.json` also sets `NIX_AGENT_FLAKE` but the wrapper `--set` wins.
+## How it behaves
+
+- **Live files:** `home/configs/` and, on the laptop, `home/scripts/` (as `~/.local/bin/`) are linked out of the store, so edits in the main checkout take effect without a rebuild. Edits in a worktree do not. The ISO gets a store copy.
+- **Desktop profiles:** themes switch at runtime with `switch-profile <name>` and `toggle-variant`; the active names are plain files in `~/.config/desktop-profiles/`. Each profile's `colorEngine` is matugen (default), iris, or temperature. `folio` runs its own vendored shell instead of the repo bar.
+- **Quickshell:** `profile-transition` and `toggle-bar` start the bar from `home/configs/quickshell/shell.qml`; no `home.file` entry or `sync_live_config` covers it. `just qml-lint` skips unresolved imports and types, so a clean lint does not prove the UI loads.
+- **Git diffs:** `git diff` goes through difftastic. Pass `--no-ext-diff` after the subcommand for a patch; the hook adds it to simple read-only commands.
+- **Home-manager conflicts:** activation renames conflicting files to `*.backup` instead of failing.
+- **VM variant:** `just eval laptop` does not cover `virtualisation.vmVariant`; `just eval-vm` does.
+- **GPU:** Intel with NVIDIA offload, plus a `performance` specialisation for sync mode.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# SessionStart — inject just agent-context so agents do not have to run it.
-# Shared by Cursor, Claude, and Codex. Fail-open if just is missing.
+# SessionStart: report only what an agent cannot see from the repo itself.
+# Shared by Cursor, Claude, and Codex. Fail-open.
 set -euo pipefail
 # shellcheck source=common.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/common.sh"
@@ -10,14 +10,31 @@ agent_hooks_load || {
   exit 0
 }
 
-command -v just >/dev/null 2>&1 || agent_hooks_ok_exit
+repo_git() { git -C "$REPO_ROOT" "$@" 2>/dev/null; }
 
-ctx=$(
-  just --justfile "$REPO_ROOT/justfile" --working-directory "$REPO_ROOT" agent-context \
-    2>/dev/null
-) || agent_hooks_ok_exit
-[ -n "$ctx" ] || agent_hooks_ok_exit
+context() {
+  local host behind changes tool missing="" file profile_dir="$HOME/.config/desktop-profiles"
+  host=$(uname -n)
+  printf 'host: %s' "$host"
+  [ "$host" = laptop ] || printf ' (not the laptop: the live desktop and its GPU cannot be checked here)'
+  printf '\ncheckout: %s\n' "$REPO_ROOT"
+  behind=$(repo_git rev-list --count HEAD..origin/main || printf '?')
+  printf 'branch: %s, %s behind origin/main as last fetched\n' \
+    "$(repo_git branch --show-current || true)" "$behind"
+  changes=$(repo_git status --short | head -n 20 || true)
+  [ -z "$changes" ] || printf 'uncommitted (first 20):\n%s\n' "$changes"
+  if [ -r "$profile_dir/active" ]; then
+    printf 'desktop profile: %s %s\n' "$(cat "$profile_dir/active")" \
+      "$(cat "$profile_dir/active-variant" 2>/dev/null || true)"
+  fi
+  for tool in just iets nix-agent tea jq nixfmt shellcheck; do
+    command -v "$tool" >/dev/null 2>&1 || missing+=" $tool"
+  done
+  [ -z "$missing" ] || printf 'not on PATH:%s\n' "$missing"
+  for file in "$HOME/.config/tea/config.yml:just ship" "$HOME/.config/woodpecker/token:just ci"; do
+    [ -r "${file%%:*}" ] || printf 'no credential for `%s`: %s\n' "${file#*:}" "${file%%:*}"
+  done
+}
 
-agent_hooks_emit_additional_context "Auto-injected session context (just agent-context):
-$ctx"
-exit 0
+ctx=$(context) || agent_hooks_ok_exit
+agent_hooks_emit_additional_context "$ctx"

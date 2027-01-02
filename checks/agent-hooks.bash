@@ -182,15 +182,15 @@ cursor_ctx=$(
   printf '%s\n' '{"hook_event_name":"sessionStart","session_id":"hook-test-session"}' |
     hooks/session-start
 )
-printf '%s\n' "$cursor_ctx" | jq -e '.additional_context | test("Suggested validation")' >/dev/null \
-  || fail "Cursor session-start missing agent-context: $cursor_ctx"
+printf '%s\n' "$cursor_ctx" | jq -e --arg root "$PWD" '.additional_context | contains("checkout: " + $root)' >/dev/null \
+  || fail "Cursor session-start missing the checkout: $cursor_ctx"
 
 claude_ctx=$(
   printf '%s\n' '{"hook_event_name":"SessionStart","session_id":"hook-test-session"}' |
     hooks/session-start
 )
-printf '%s\n' "$claude_ctx" | jq -e '.hookSpecificOutput.additionalContext | test("just agent-context")' >/dev/null \
-  || fail "Claude session-start missing agent-context: $claude_ctx"
+printf '%s\n' "$claude_ctx" | jq -e --arg root "$PWD" '.hookSpecificOutput.additionalContext | contains("checkout: " + $root)' >/dev/null \
+  || fail "Claude session-start missing the checkout: $claude_ctx"
 
 # A Claude/Codex no-op must not answer "allow": that skips permission prompts.
 claude_skip=$(
@@ -217,6 +217,55 @@ done
 assert_ok_json "$(
   run_before_shell "$(jq -n --arg cwd "$PWD" '{hook_event_name:"PreToolUse",cwd:$cwd,tool_input:{command:"nh os info"}}')"
 )" PreToolUse
+
+# A rewrite answers "allow", so it must never carry an unrelated command past
+# the permission prompt, nor hide an activation.
+for cmd in "git diff && rm -rf ./scratch" "git diff > notes" 'git diff "$(touch x)"' "git diff --output=x"; do
+  out=$(run_before_shell "$(jq -n --arg cwd "$PWD" --arg c "$cmd" '{hook_event_name:"PreToolUse",cwd:$cwd,tool_input:{command:$c}}')")
+  printf '%s\n' "$out" | jq -e '.hookSpecificOutput.permissionDecision == "deny"' >/dev/null \
+    || fail "git diff rewrite approved more than a read: $cmd: $out"
+done
+expect_switch_deny "$(
+  run_before_shell "$(jq -n --arg cwd "$PWD" '{hook_event_name:"PreToolUse",cwd:$cwd,tool_input:{command:"git diff; nh os switch ."}}')"
+)" "activation after git diff"
+
+raw_build=$(
+  run_before_shell "$(jq -n --arg cwd "$PWD" '{hook_event_name:"PreToolUse",cwd:$cwd,tool_input:{command:"nix build .#nixosConfigurations.vm.config.system.build.toplevel"}}')"
+)
+printf '%s\n' "$raw_build" | jq -e '.hookSpecificOutput.permissionDecisionReason | test("just build")' >/dev/null \
+  || fail "raw toplevel build was not sent to just build: $raw_build"
+
+# Run the commands exactly as wired for Claude, after the shell has moved to a
+# directory where `git rev-parse` cannot find this repository.
+outside=$(mktemp -d)
+trap 'cleanup; rm -rf "$outside"' EXIT
+claude_hook() {
+  local event=$1 matcher=$2 command
+  command=$(jq -er --arg e "$event" --arg m "$matcher" \
+    '.hooks[$e][] | select((.matcher // "") == $m) | .hooks[0].command' .claude/settings.json)
+  CLAUDE_PROJECT_DIR=$PWD bash -c 'cd "$1" && eval "$2"' _ "$outside" "$command"
+}
+expect_switch_deny "$(
+  jq -n --arg cwd "$outside" '{hook_event_name:"PreToolUse",cwd:$cwd,tool_input:{command:"sudo nixos-rebuild switch --flake ~/nixos"}}' |
+    claude_hook PreToolUse Bash
+)" "Claude activation from another directory"
+expect_switch_deny "$(
+  jq -n --arg cwd "$outside" '{hook_event_name:"PreToolUse",cwd:$cwd,tool_name:"mcp__nix-agent__switch",tool_input:{}}' |
+    claude_hook PreToolUse mcp__nix-agent__switch
+)" "Claude nix-agent switch() from another directory"
+
+# A session in the main checkout edits files in a linked worktree below it.
+fixture=$outside/repo
+git init -q "$fixture"
+git -C "$fixture" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m init
+cp -r hooks "$fixture/hooks"
+printf '/.worktrees\n' >"$fixture/.gitignore"
+git -C "$fixture" worktree add -q .worktrees/topic -b topic
+printf '{ }\n' >"$fixture/.worktrees/topic/new.nix"
+jq -n --arg f "$fixture/.worktrees/topic/new.nix" \
+  '{hook_event_name:"PostToolUse",tool_input:{file_path:$f}}' | "$fixture/hooks/after-edit" >/dev/null
+[ "$(git -C "$fixture/.worktrees/topic" diff --cached --name-only)" = new.nix ] \
+  || fail "after-edit did not stage a new file in a linked worktree"
 
 run_before_mcp() {
   printf '%s\n' "$1" | hooks/before-mcp

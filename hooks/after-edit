@@ -32,8 +32,10 @@ format_file() {
 
 stage_if_new() {
   local file=$1
-  git -C "$REPO_ROOT" ls-files --error-unmatch "$file" >/dev/null 2>&1 && return 0
-  git -C "$REPO_ROOT" add -- "$file" >/dev/null 2>&1 || true
+  # The file's own checkout: it may be a linked worktree under .worktrees/.
+  local dir=${file%/*}
+  git -C "$dir" ls-files --error-unmatch -- "$file" >/dev/null 2>&1 && return 0
+  git -C "$dir" add -- "$file" >/dev/null 2>&1 || true
 }
 
 parse_errors=""

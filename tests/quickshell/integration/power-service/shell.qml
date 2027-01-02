@@ -135,7 +135,10 @@ ShellRoot {
                 powerService.toggleIdleInhibit();
                 powerService.toggleIdleInhibit();
                 root.advance();
-            } else if (root.phase === 8 && powerService.idleInhibited && !powerService.busy && root.probeCount() === root.probeBaseline + 1) {
+            } else if (root.phase === 8 && powerService.idleInhibited && !powerService.busy && root.probeCount() > root.probeBaseline) {
+                // Two actions refresh once, or twice when the second outlasts the debounce.
+                if (root.probeCount() > root.probeBaseline + 2)
+                    return root.fail("probes were not coalesced");
                 if (!root.busyObserved)
                     return root.fail("busy was never observable");
                 finish();
