@@ -42,6 +42,7 @@ classify() {
       ;;
     # QML is launched out-of-store from repoPath; Nix never reads it.
     home/configs/quickshell/* | home/configs/quickshell-*/* | *.qml)
+      add python-check
       add qml-lint
       add quickshell-test
       ;;
@@ -77,6 +78,10 @@ classify() {
       add shell-check
       add wallpaper-script-check
       add check-profiles
+      ;;
+    home/scripts/laptop-health | home/scripts/laptop-ops | home/scripts/laptop-cache-audit)
+      add shell-check
+      add python-check
       ;;
     home/scripts/*)
       add shell-check
@@ -197,6 +202,7 @@ else
     claude-close-archived-check \
     wallpaper-script-check \
     plymouth-theme-check \
+    python-check \
     qml-lint \
     quickshell-test \
     'build laptop' \

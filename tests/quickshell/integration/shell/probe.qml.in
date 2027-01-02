@@ -1,0 +1,59 @@
+    QtObject {
+        id: probe
+        function findAll(item, matches) {
+            let found = matches(item) ? [item] : [];
+            for (const child of item.children)
+                found = found.concat(findAll(child, matches));
+            return found;
+        }
+        function workspacePills(bar) {
+            return findAll(bar.contentItem, item => item.wsId !== undefined && item.visible);
+        }
+        function bar(name) {
+            return barVariants.instances.find(bar => bar.screen.name === name);
+        }
+    }
+    IpcHandler {
+        target: "fixture"
+        function screens(): string {
+            return Quickshell.screens.map(screen => screen.name).sort().join(" ");
+        }
+        function bars(): string {
+            return barVariants.instances.map(bar => bar.screen.name).sort().join(" ");
+        }
+        function click(output: string, module: string): void {
+            probe.bar(output)[module + "Clicked"](0);
+        }
+        function open(): string {
+            const popup = root.popupsByName[root.openPopupName];
+            return popup ? root.openPopupName + "@" + popup.screen.name : "";
+        }
+        // Services that an open popup asks for live data.
+        function demand(): string {
+            return Object.entries({
+                battery: powerService.detailedMonitoring,
+                bluetooth: bluetoothService.detailedMonitoring,
+                brightness: brightnessService.detailedMonitoring,
+                media: mediaService.detailedMonitoring,
+                system: systemService.detailedMonitoring,
+                wifi: networkService.scanningRequested
+            }).filter(entry => entry[1]).map(entry => entry[0]).join(" ");
+        }
+        function cava(): bool {
+            return cavaService.requested && cavaService.playing;
+        }
+        function hideMediaPill(): void {
+            root.showMedia = false;
+        }
+        function notifications(): string {
+            return barVariants.instances.map(bar => bar.notificationCount).join(" ");
+        }
+        function workspaces(output: string): string {
+            return probe.workspacePills(probe.bar(output)).map(pill => pill.wsId).join(" ");
+        }
+        function clickWorkspace(output: string, id: int): void {
+            const pill = probe.workspacePills(probe.bar(output)).find(pill => pill.wsId === id);
+            probe.findAll(pill, item => item.containsMouse !== undefined)[0].clicked(null);
+        }
+    }
+}

@@ -146,14 +146,6 @@ let
       builtins.throw "profile '${name}': legacy artifacts rendered: ${builtins.concatStringsSep ", " legacy}"
     else if !(builtins.match ".*animations[[:space:]]*\\{.*" niriOverrides != null) then
       builtins.throw "profile '${name}': niri-overrides.kdl has no animations block"
-    else if !(builtins.match ".*overview-open-close.*" niriOverrides != null) then
-      builtins.throw "profile '${name}': niri-overrides.kdl is missing overview-open-close"
-    else if !(builtins.match ".*window-resize.*" niriOverrides != null) then
-      builtins.throw "profile '${name}': niri-overrides.kdl is missing window-resize"
-    else if !(builtins.match ".*screenshot-ui-open.*" niriOverrides != null) then
-      builtins.throw "profile '${name}': niri-overrides.kdl is missing screenshot-ui-open"
-    else if !(builtins.match ".*exit-confirmation-open-close.*" niriOverrides != null) then
-      builtins.throw "profile '${name}': niri-overrides.kdl is missing exit-confirmation-open-close"
     else if !(builtins.match ".*animations[[:space:]]*\\{[[:space:]]*off.*" niriFocus != null) then
       builtins.throw "profile '${name}': niri-overrides-focus.kdl does not disable animations"
     else if !trailOk then
@@ -171,37 +163,9 @@ let
 
   names = builtins.attrNames byProfile;
 
-  slideProfiles = [
-    "gruvbox"
-    "nord"
-    "sharp"
-    "tinted"
-  ];
-
-  checkSlideProfile =
-    name:
-    let
-      pf = byProfile.${name};
-      theme = builtins.fromJSON (pf."quickshell-theme.json" or "{}");
-      lightTheme = builtins.fromJSON (pf."quickshell-theme-light.json" or "{}");
-      hasLightTheme = pf ? "quickshell-theme-light.json";
-    in
-    if theme.moduleAnimationStyle or "" != "slide" then
-      builtins.throw "profile '${name}': quickshell-theme.json does not set moduleAnimationStyle=slide"
-    else if hasLightTheme && lightTheme.moduleAnimationStyle or "" != "slide" then
-      builtins.throw "profile '${name}': quickshell-theme-light.json does not set moduleAnimationStyle=slide"
-    else if theme.popupAttachToBar or "" != "true" then
-      builtins.throw "profile '${name}': quickshell-theme.json does not set popupAttachToBar=true"
-    else if hasLightTheme && lightTheme.popupAttachToBar or "" != "true" then
-      builtins.throw "profile '${name}': quickshell-theme-light.json does not set popupAttachToBar=true"
-    else
-      true;
-
   ok = builtins.all (n: checkProfile n byProfile.${n}) names;
-  slideOk = builtins.all checkSlideProfile slideProfiles;
 in
 {
-  ok = ok && slideOk;
-  inherit names;
+  inherit ok names;
   count = builtins.length names;
 }

@@ -60,7 +60,7 @@ printf 'background_opacity 1.0\ntransparent_background_colors #deadbe\n' \
 . "$REPO_ROOT/home/scripts/profile-common"
 sync_kitty_agent_transparent_colors "$HOME/.config/kitty"
 got="$(sed -n 's/^transparent_background_colors //p' "$HOME/.config/kitty/kitty.conf")"
-assert_eq "$got" '#1f2021 #292a30 #2f3031 #222325 #0a0a0a #373737 #262626' \
+assert_eq "$got" "$(python3 "$HELPER" --background '#131415' --print)" \
   "profile-common sync_kitty_agent_transparent_colors"
 
 # Glass opencode theme: derived from kitty palette, composer transparent so the

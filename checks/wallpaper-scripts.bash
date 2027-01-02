@@ -156,14 +156,17 @@ if ! grep -Fq 'active-color "#d8915f"' "$profiles_dir/runtime-niri-active.kdl"; 
 fi
 assert_eq "$profiles_dir/runtime-niri-active.kdl" "$(readlink "$profiles_dir/active-niri-overrides.kdl")" \
   "wallpaper tint points active-niri-overrides.kdl to runtime-niri-active.kdl"
-if grep -E '> "\$nout"' "$REPO_ROOT/home/scripts/profile-common"; then
-  printf 'FAIL: niri override still truncates runtime-niri-active.kdl in place\n' >&2
+# niri watches this file: a write in place would show it a truncated config.
+ln "$profiles_dir/runtime-niri-active.kdl" "$tmpdir/niri-before"
+before=$(cat "$tmpdir/niri-before")
+sed -i 's/#d8915f/#123456/' "$bin_dir/iris-python"
+PROFILE_TRANSITION_LOCK="$tmpdir/wallpaper.lock" PATH="$bin_dir:$PATH" apply_wallpaper_theme "$tmpdir/still.png"
+if ! grep -Fq 'active-color "#123456"' "$profiles_dir/runtime-niri-active.kdl"; then
+  printf 'FAIL: a second wallpaper tint did not update the niri override\n' >&2
   exit 1
 fi
-if ! grep -Fq '(run_wallpaper_theme_detached "$wallpaper") 9>&- &' "$REPO_ROOT/home/scripts/profile-common"; then
-  printf 'FAIL: async wallpaper theme job does not close the transition lock fd\n' >&2
-  exit 1
-fi
+assert_eq "$before" "$(cat "$tmpdir/niri-before")" \
+  "niri override is replaced, not rewritten in place"
 
 cat > "$bin_dir/iris-python" <<'EOF'
 #!/usr/bin/env bash
@@ -310,6 +313,26 @@ awww() {
 apply_wallpaper_theme() { :; }
 COMMAND_LOG="$log_file" set_wallpaper "$tmpdir/seed.png"
 unset -f awww apply_wallpaper_theme
+# A theme job that inherits the transition lock blocks the next profile switch.
+run_wallpaper_theme_detached() {
+  if [ -e /proc/self/fd/9 ]; then echo inherited; else echo closed; fi > "$tmpdir/lock-fd"
+}
+for theming in false true; do
+  rm -f "$tmpdir/lock-fd"
+  printf '{"schemaVersion":1,"name":"sharp","capabilities":{"wallpaperTheming":%s}}\n' "$theming" \
+    > "$profiles_dir/sharp/manifest.json"
+  (
+    exec 9> "$tmpdir/transition.lock"
+    awww() { :; }
+    set_wallpaper "$tmpdir/seed.png"
+  )
+  for _ in $(seq 100); do
+    [ ! -s "$tmpdir/lock-fd" ] || break
+    sleep 0.02
+  done
+  assert_eq closed "$(cat "$tmpdir/lock-fd")" \
+    "async theme job drops the transition lock (wallpaperTheming=$theming)"
+done
 if ! grep -Fq -- '--transition-type fade --transition-duration 0.35' "$log_file"; then
   printf 'FAIL: set_wallpaper did not use appearance.motion wallpaper timing\n%s\n' \
     "$(cat "$log_file")" >&2

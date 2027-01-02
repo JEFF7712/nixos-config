@@ -67,6 +67,15 @@ impermanence-check:
 plymouth-theme-check:
   bash checks/plymouth-theme.bash
 
+python-check:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  python=(nix shell --inputs-from . .#iris-python -c iris-python)
+  if command -v iris-python >/dev/null; then python=(iris-python); fi
+  printf '%s\n' checks/laptop-insights.py tests/quickshell/test_wallpaper_layout.py \
+    home/configs/streamcontroller/UsageBars/test_usage.py |
+    xargs -P 3 -I{} "${python[@]}" {}
+
 qml-lint:
   #!/usr/bin/env bash
   set -euo pipefail
@@ -86,7 +95,7 @@ qml-lint:
     $(git ls-files '*.qml')
 
 quickshell-test:
-  QT_QPA_PLATFORM=offscreen nix shell --inputs-from . nixpkgs#qt6.qtdeclarative nixpkgs#quickshell nixpkgs#sway-unwrapped -c bash checks/quickshell-headless.bash bash checks/quickshell-services.bash
+  QT_QPA_PLATFORM=offscreen nix shell --inputs-from . nixpkgs#qt6.qtdeclarative nixpkgs#quickshell nixpkgs#sway-unwrapped nixpkgs#dbus .#iris-python -c bash -euc 'bash tests/quickshell/run-wallpaper-layout.bash; bash checks/quickshell-headless.bash bash checks/quickshell-services.bash'
 
 eval target="laptop":
   iets eval ".#nixosConfigurations.{{target}}.config.system.build.toplevel.drvPath"
@@ -139,7 +148,7 @@ check: fmt-check check-local-bin diff-check quickshell-test flake-check
 
 # What `nix flake check` runs in its `scripts` check, which CI builds.
 [parallel]
-source-checks: check-agent-docs check-agent-workflows shell-check check-flake-update network-check get-config-check claude-close-archived-check impermanence-check check-local-bin lid-close-check qml-lint plymouth-theme-check wallpaper-script-check
+source-checks: check-agent-docs check-agent-workflows shell-check check-flake-update network-check get-config-check claude-close-archived-check impermanence-check check-local-bin lid-close-check qml-lint plymouth-theme-check python-check wallpaper-script-check
 
 # Laptop eval (iets, tracing-cached) only when changes can affect eval;
 # QUICK_FORCE_EVAL=1 forces it. Run once per batch of edits.

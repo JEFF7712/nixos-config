@@ -24,9 +24,6 @@ for profile in old new; do
   profile_dir="$profiles/$profile"
   wallpaper_dir="$profile_dir/wallpapers"
   mkdir -p "$wallpaper_dir"
-  printf '{"bar":"quickshell","hasLightVariant":true,"cursor":"default","cursorSize":24}\n' \
-    > "$profile_dir/meta.json"
-  printf '{}\n' > "$profile_dir/runtime.json"
   printf 'old-or-new-dark\n' > "$profile_dir/kitty-colors.conf"
   printf 'old-or-new-light\n' > "$profile_dir/kitty-colors-light.conf"
   printf 'gtk-%s-dark\n' "$profile" > "$profile_dir/gtk-3.0.css"
@@ -42,17 +39,10 @@ for profile in old new; do
   printf 'layout { gaps 8; }\n' > "$profile_dir/niri-overrides.kdl"
   printf '{"payload":"%s-dark"}\n' "$profile" > "$profile_dir/quickshell-theme.json"
   printf '{"payload":"%s-light"}\n' "$profile" > "$profile_dir/quickshell-theme-light.json"
-  printf '%s\n' "$wallpaper_dir" > "$profile_dir/wallpaper-dir"
-  printf '%s\n' "$wallpaper_dir" > "$profile_dir/wallpaper-dir-light"
   touch "$wallpaper_dir/wallpaper.png"
 done
 
 for profile in old new; do
-  "$real_jq" '.fonts = {ui: {family: "Fixture UI", size: 12}, mono: {family: "Fixture Mono", size: 15}}
-    | .appearance = {gtkTheme: "fixture-dark", gtkThemeLight: "fixture-light", iconTheme: "fixture-icons-dark", iconThemeLight: "fixture-icons-light", kittyOpacity: 0.8}
-    | .cursor = "fixture-cursor" | .cursorSize = 28' \
-    "$profiles/$profile/meta.json" > "$profiles/$profile/meta.json.tmp"
-  mv "$profiles/$profile/meta.json.tmp" "$profiles/$profile/meta.json"
   wallpaper_dir="$profiles/$profile/wallpapers"
   "$real_jq" -n --arg name "$profile" --arg wallpaper "$wallpaper_dir" '
     {
@@ -78,8 +68,6 @@ for profile in old new; do
         quickshell: {dark: "quickshell-theme.json", light: "quickshell-theme-light.json"}
       }
     }' > "$profiles/$profile/manifest.json"
-  rm "$profiles/$profile/meta.json" "$profiles/$profile/runtime.json" \
-    "$profiles/$profile/wallpaper-dir" "$profiles/$profile/wallpaper-dir-light"
 done
 
 cp -a "$profiles/old" "$profiles/qs"

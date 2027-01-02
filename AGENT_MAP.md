@@ -27,5 +27,6 @@ Where each area lives. `just check-changed` already picks the checks for the fil
 | Obsidian fonts and CSS | `modules/home-manager/obsidian.nix`, `home/configs/obsidian/` | also merged in `home/scripts/profile-common` and `home/scripts/iris-render.py` |
 | Agent hooks | `hooks/`, wired from `.claude/settings.json`, `.codex/hooks.json`, `.cursor/hooks.json` | tests in `checks/agent-hooks.bash`; Codex asks the user to trust changed wiring |
 | Repo conventions as checks | `checks/agent-invariants.bash`, `checks/agent-docs.bash` | |
+| How to write and review tests | `TESTS.md` | |
 | Which checks a file selects | `checks/run-changed-checks.bash` | tests in `checks/check-changed.bash` |
 | Secrets | `secrets/` (SOPS) | |

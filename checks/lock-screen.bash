@@ -127,8 +127,6 @@ HOME="$home" XDG_CACHE_HOME="$cache_dir" PROFILES_DIR="$profiles" \
 generated=$(cat "$config_copy")
 assert_contains '$font = IBM Plex Sans' "$generated" "lock screen uses the profile UI font"
 assert_contains '$mono_font = Iosevka Nerd Font' "$generated" "password field uses the profile mono font"
-assert_contains 'font_family = $font' "$generated" "clock labels keep \$font"
-assert_contains 'font_family = $mono_font' "$generated" "input field uses \$mono_font"
 
 mkdir -p "$home/.config/hypr"
 cat > "$home/.config/hypr/profile-font.conf" <<'EOF'

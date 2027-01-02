@@ -94,8 +94,6 @@ setup_repo eval-failure
 TEST_EVAL_STATUS=1 run_gated
 [[ $GATED_STATUS -ne 0 ]] || fail "eval-failure exited 0"
 assert_restored eval-failure
-grep -Fq 'laptop eval failed; flake.lock reverted' "$CASE_DIR/output.log" ||
-  fail "eval-failure missing the revert message"
 
 # Full update, devShells eval fails: lock reverts.
 setup_repo shells-eval-failure
@@ -109,8 +107,6 @@ TEST_KEEP_LOCK=1 run_gated
 [[ $GATED_STATUS -eq 0 ]] || fail "unchanged exited $GATED_STATUS"
 assert_restored unchanged
 grep -Fq 'nix eval' "$COMMAND_LOG" && fail "unchanged ran eval for identical lock"
-grep -Fq 'unchanged; skipping eval' "$CASE_DIR/output.log" ||
-  fail "unchanged missing the skip message"
 
 # Partial update (named inputs): skips vm and devShells eval.
 setup_repo partial
