@@ -14,7 +14,7 @@ Recipes live in the `justfile` (`just` to list). Prefer them:
 just switch        # build + switch through nh (resolved store path, root bypass)
 just dry           # dry-activate laptop config (resolved nixos-rebuild)
 just check-changed # checks selected from staged, unstaged, and untracked files; optional Git base argument
-just check         # full validation: agent docs/workflows + local-bin + flake-update + fmt-check + shell/lid-close/wallpaper + qml-lint + quickshell-test + flake check (host evals + laptop-safety + profiles) + git diff --check
+just check         # full validation: fmt-check + local-bin + quickshell-test + git diff --check + flake check (host evals, laptop-safety, profiles, and `scripts`, which runs `just source-checks` in the sandbox)
 just fmt-check     # nix fmt --fail-on-change (mirrors CI; fails if anything is unformatted)
 just quick         # laptop eval via iets (skipped when no eval-relevant change) + git diff --check
 just eval [target] # eval a host's toplevel drvPath (default laptop)

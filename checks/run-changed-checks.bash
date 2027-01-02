@@ -17,7 +17,7 @@ classify() {
 
   case "$path" in
     flake.nix | flake.lock | */flake.nix | */flake.lock | justfile | treefmt.nix | treefmt.toml | \
-      .github/workflows/* | checks/* | hooks/* | .claude/* | .codex/* | .cursor/*)
+      checks/* | hooks/* | .claude/* | .codex/* | .cursor/*)
       full=1
       return
       ;;

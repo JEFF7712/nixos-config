@@ -63,7 +63,7 @@ Merging to `main` does not switch the running system. Either wait for comin to f
 
 ## CI and publication
 
-- Forgejo `JEFF7712/nixos-config` is source authority. Woodpecker runs server-owned checks in retained local images. GitHub `check.yml` supplies optional mirror checks on disposable runners and has no artifact publishing authority.
+- Forgejo `JEFF7712/nixos-config` is source authority. Woodpecker runs server-owned checks in retained local images: `nix fmt` and `nix flake check`, whose `scripts` check runs `just source-checks`. A pull request that only touches docs, QML or check scripts runs formatting alone; its merge to `main` runs everything. The GitHub mirror runs no checks.
 - PRs targeting `main` run source, lockfile and formatting checks. Woodpecker skips flake evaluation only when it reports 1 to 29 paths and all are Markdown at the root or under `docs/`, QML/JS/KDL/CSS under `home/configs/`, QML/JS under `tests/quickshell/`, Bash checks ending in `.bash` under `checks/`, or `home/scripts/bar-popup` and `home/scripts/monitor-brightness`. The two desktop scripts get Bash syntax checks. Unknown or missing paths get full validation. Main pushes and manual runs always run the full flake check.
 - Run `just check-changed` locally for the affected tests. Woodpecker does not run the local shell and Quickshell suites. The daily `homelab_nixos_pr_*` metrics summarize completed PR validations in the latest 50 pipelines. Same-head recoveries flag possible flakes for investigation.
 - Routine flake checks skip the laptop smoke VM. Before publishing the laptop, CI runs `nix build --no-link .#laptop-smoke` and requires the guest to boot successfully. Run the same command locally when changing the VM or boot checks.

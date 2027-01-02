@@ -8,7 +8,7 @@ fmt-check:
   nix fmt -- --fail-on-change --no-cache
 
 shell-check:
-  git grep -IlE '^#!.*\b(bash|sh|dash|ksh)\b|^# shellcheck shell=bash' -- home/scripts checks hooks | xargs -r shellcheck -S error
+  git grep -IlE '^#!.*\b(bash|sh|dash|ksh)\b|^# shellcheck shell=bash' -- home/scripts checks hooks | xargs -r -P 4 -n 20 shellcheck -S error
 
 lid-close-check:
   bash checks/lid-close-action.bash
@@ -22,16 +22,7 @@ _profile-transition:
 
 [private]
 _wallpaper-checks:
-  bash checks/wallpaper-scripts.bash
-  bash checks/iris-render.bash
-  bash checks/temperature-render.bash
-  bash checks/sharp-matugen.bash
-  bash checks/merge-ini-section.bash
-  bash checks/spicetify-theme.bash
-  bash checks/profile-manifest.bash
-  bash checks/lock-screen.bash
-  bash checks/profile-gsettings.bash
-  bash checks/kitty-agent-colors.bash
+  printf '%s\n' wallpaper-scripts iris-render temperature-render sharp-matugen merge-ini-section spicetify-theme profile-manifest lock-screen profile-gsettings kitty-agent-colors | xargs -P 4 -I{} bash checks/{}.bash
 
 check-local-bin:
   bash checks/local-bin-rot.bash
@@ -65,7 +56,8 @@ plymouth-theme-check:
   bash checks/plymouth-theme.bash
 
 qml-lint:
-  nix shell --inputs-from . nixpkgs#qt6.qtdeclarative -c qmllint \
+  command -v qmllint >/dev/null || exec nix shell --inputs-from . nixpkgs#qt6.qtdeclarative -c just qml-lint; \
+  qmllint \
     --import disable \
     --unqualified disable \
     --unresolved-type disable \
@@ -124,11 +116,13 @@ check-changed-test:
 diff-check base="HEAD":
   bash checks/run-whitespace-check.bash '{{base}}'
 
+# check-local-bin also runs here because only the real home has files to scan.
 [parallel]
-check: _source-checks wallpaper-script-check quickshell-test flake-check
+check: fmt-check check-local-bin diff-check quickshell-test flake-check
 
-[private]
-_source-checks: check-agent-docs check-agent-workflows impermanence-check plymouth-theme-check check-local-bin check-flake-update network-check get-config-check fmt-check shell-check lid-close-check qml-lint diff-check
+# What `nix flake check` runs in its `scripts` check, which CI builds.
+[parallel]
+source-checks: check-agent-docs check-agent-workflows shell-check check-flake-update network-check get-config-check impermanence-check check-local-bin lid-close-check qml-lint plymouth-theme-check wallpaper-script-check
 
 # Laptop eval (iets, tracing-cached) only when changes can affect eval;
 # QUICK_FORCE_EVAL=1 forces it. Run once per batch of edits.

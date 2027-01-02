@@ -293,8 +293,49 @@
             pkgs.runCommand "desktop-profiles-check" { } ''
               echo "${toString res.count} profiles ok: ${builtins.concatStringsSep " " res.names}" > $out
             '';
+          # The script, hook, QML and theme checks need no host evaluation. As
+          # flake checks they gate Forgejo merges; on the GitHub mirror alone
+          # they failed on main for three merges unseen (2027-01-02).
+          checks.scripts =
+            pkgs.runCommand "script-checks"
+              {
+                nativeBuildInputs = with pkgs; [
+                  bc
+                  fd
+                  git
+                  iris-python
+                  jq
+                  just
+                  matugen
+                  nix
+                  nixfmt
+                  python3
+                  qt6.qtdeclarative
+                  ripgrep
+                  shellcheck
+                ];
+                PROFILE_GSETTINGS =
+                  nixpkgs.lib.findFirst (package: package.name or "" == "desktop-profile-gsettings")
+                    (throw "the laptop has no desktop-profile-gsettings")
+                    self.nixosConfigurations.laptop.config.home-manager.users.rupan.home.packages;
+              }
+              ''
+                cp -r ${self} repo && chmod -R u+w repo && cd repo
+                # Checks also write stub scripts, so patchShebangs is not enough.
+                grep -rlIF /usr/bin/env checks home/scripts hooks justfile tests |
+                  xargs sed -i 's|/usr/bin/env |${pkgs.coreutils}/bin/env |g'
+                export GIT_PAGER=cat HOME=$TMPDIR/home && mkdir -p "$HOME"
+                # Checks parse and evaluate Nix without building.
+                export NIX_STORE_DIR=$TMPDIR/store NIX_STATE_DIR=$TMPDIR/state
+                export NIX_CONFIG="experimental-features = nix-command flakes"
+                export GIT_AUTHOR_NAME=check GIT_AUTHOR_EMAIL=check@localhost
+                export GIT_COMMITTER_NAME=check GIT_COMMITTER_EMAIL=check@localhost
+                git init -q -b main . && git add -A && git commit -qm source
+                just source-checks
+                touch "$out"
+              '';
           treefmt = {
-            # Both CI workflows and just check already run nix fmt explicitly.
+            # CI and just check already run nix fmt explicitly.
             flakeCheck = false;
             projectRootFile = "flake.nix";
             programs.nixfmt.enable = true;
