@@ -247,3 +247,9 @@ are independent on other devices.
 Both machines expose the gpu-pool skill and CLI. Enroll a separate agent key
 per machine with gpu-pool login. The VM submits jobs only. GPU lending and
 the idle helper remain laptop-specific. Check gpu-pool status before use.
+
+Every machine also has `pool` and the poolhouse skill, for the compute pool at
+`pool.rupan.dev` that is replacing the GPU hub and already holds the homelab's
+GPUs. Make a key per machine with `pool key create MACHINE` where a member is
+signed in, and pass it to `pool login https://pool.rupan.dev` on standard input.
+`pkgs/poolhouse` pins the client's commit.
