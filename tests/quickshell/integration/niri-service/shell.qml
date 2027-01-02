@@ -209,8 +209,9 @@ ShellRoot {
                         return root.fail("niri service public contract has invalid types");
                     if (niriService.activeWorkspaceId !== 1)
                         return root.fail("initial active workspace mismatch");
+                    // Queries can answer before the stream; the phase timeout bounds the wait.
                     if (!niriService.streamHealthy)
-                        return root.fail("event stream did not report healthy after initial start");
+                        return;
                     root.advance();
                 }
             } else if (root.phase === 1) {

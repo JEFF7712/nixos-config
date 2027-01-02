@@ -13,7 +13,7 @@ Where each area lives. `just check-changed` already picks the checks for the fil
 | Delivery and CI logs | `home/scripts/nixos-ship`, `home/scripts/nixos-ci`, `docs/deployment.md` | the CI definition lives in the homelab repo |
 | Desktop profiles | `modules/home-manager/profiles/`, `modules/home-manager/desktop-profiles.nix`, `lib/desktop-profiles/` | wallpapers are in the separate `~/nixos-assets` repo; `new-profile` scaffolds |
 | Profile runtime scripts | `home/scripts/profile-common`, `home/scripts/profile-transition` | |
-| Quickshell bar and widgets | `home/configs/quickshell/`, `home/configs/quickshell-folio/`, `tests/quickshell/` | look at it running on the laptop |
+| Quickshell bar and widgets | `home/configs/quickshell/`, `home/configs/quickshell-folio/`, `tests/quickshell/` | `just quickshell-test` works headless on the VMs; appearance needs the laptop |
 | Idle workspace | `docs/idle-workspace.md` | |
 | Lid close and stay-awake | `home/scripts/lid-close-action`, `home/rupan/laptop.nix` | |
 | Management network | `modules/nixos/homelab.nix`, `home/scripts/homelab-network-event` | |

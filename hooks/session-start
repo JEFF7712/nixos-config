@@ -16,7 +16,7 @@ context() {
   local host behind changes tool missing="" file profile_dir="$HOME/.config/desktop-profiles"
   host=$(uname -n)
   printf 'host: %s' "$host"
-  [ "$host" = laptop ] || printf ' (not the laptop: desktop, GPU and quickshell behavior cannot be checked here)'
+  [ "$host" = laptop ] || printf ' (not the laptop: the live desktop and its GPU cannot be checked here)'
   printf '\ncheckout: %s\n' "$REPO_ROOT"
   behind=$(repo_git rev-list --count HEAD..origin/main || printf '?')
   printf 'branch: %s, %s behind origin/main as last fetched\n' \

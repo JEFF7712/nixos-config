@@ -20,18 +20,20 @@ wallpaper-script-check: _profile-transition _wallpaper-checks
 _profile-transition:
   bash checks/profile-transition.bash
 
+# The VMs have neither matugen nor iris-python; take both from the flake.
 [private]
 _wallpaper-checks:
-  bash checks/wallpaper-scripts.bash
-  bash checks/iris-render.bash
-  bash checks/temperature-render.bash
-  bash checks/sharp-matugen.bash
-  bash checks/merge-ini-section.bash
-  bash checks/spicetify-theme.bash
-  bash checks/profile-manifest.bash
-  bash checks/lock-screen.bash
-  bash checks/profile-gsettings.bash
-  bash checks/kitty-agent-colors.bash
+  nix shell --inputs-from . nixpkgs#matugen .#iris-python -c bash -euc 'for check in "$@"; do bash "checks/$check.bash"; done' _ \
+    wallpaper-scripts \
+    iris-render \
+    temperature-render \
+    sharp-matugen \
+    merge-ini-section \
+    spicetify-theme \
+    profile-manifest \
+    lock-screen \
+    profile-gsettings \
+    kitty-agent-colors
 
 check-local-bin:
   bash checks/local-bin-rot.bash
@@ -79,7 +81,7 @@ qml-lint:
     $(git ls-files '*.qml')
 
 quickshell-test:
-  QT_QPA_PLATFORM=offscreen nix shell --inputs-from . nixpkgs#qt6.qtdeclarative -c bash checks/quickshell-services.bash
+  QT_QPA_PLATFORM=offscreen nix shell --inputs-from . nixpkgs#qt6.qtdeclarative nixpkgs#quickshell nixpkgs#sway-unwrapped -c bash checks/quickshell-headless.bash bash checks/quickshell-services.bash
 
 eval target="laptop":
   iets eval ".#nixosConfigurations.{{target}}.config.system.build.toplevel.drvPath"
