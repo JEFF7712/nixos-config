@@ -313,6 +313,7 @@
                   qt6.qtdeclarative
                   ripgrep
                   shellcheck
+                  tmux
                 ];
                 PROFILE_GSETTINGS =
                   nixpkgs.lib.findFirst (package: package.name or "" == "desktop-profile-gsettings")

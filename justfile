@@ -47,6 +47,9 @@ network-check:
 get-config-check:
   bash checks/get-config.bash
 
+claude-close-archived-check:
+  bash checks/claude-close-archived.bash
+
 check-agent-docs:
   bash checks/agent-docs.bash
 
@@ -135,7 +138,7 @@ check: fmt-check check-local-bin diff-check quickshell-test flake-check
 
 # What `nix flake check` runs in its `scripts` check, which CI builds.
 [parallel]
-source-checks: check-agent-docs check-agent-workflows shell-check check-flake-update network-check get-config-check impermanence-check check-local-bin lid-close-check qml-lint plymouth-theme-check wallpaper-script-check
+source-checks: check-agent-docs check-agent-workflows shell-check check-flake-update network-check get-config-check claude-close-archived-check impermanence-check check-local-bin lid-close-check qml-lint plymouth-theme-check wallpaper-script-check
 
 # Laptop eval (iets, tracing-cached) only when changes can affect eval;
 # QUICK_FORCE_EVAL=1 forces it. Run once per batch of edits.

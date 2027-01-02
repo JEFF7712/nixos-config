@@ -317,6 +317,9 @@ ShellRoot {
             } else if (root.phase === 7 && root.elapsed() >= 400) {
                 const expected = ["focus-monitor DP-6", "focus-workspace 3", "focus-monitor eDP-1", "focus-workspace-down", "focus-monitor DP-7", "focus-workspace-up"];
                 const lines = root.actionsLog().trim().split("\n").filter(line => line !== "");
+                // Each action is its own process; the phase timeout bounds the wait.
+                if (lines.length < expected.length + 1)
+                    return;
                 const actual = lines.filter(line => line !== "quit -s");
                 if (actual.join("\n") !== expected.join("\n") || lines.filter(line => line === "quit -s").length !== 1)
                     return root.fail("action log mismatch: " + actual.join("\n"));

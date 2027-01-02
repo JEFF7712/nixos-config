@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Stop tmux Claude sessions that were archived from the app.
+
+Archiving ends a session started from the phone, but one started in a terminal
+only loses Remote Control and keeps its memory. The conversation stays on disk,
+so `claude --resume` still works after this.
+"""
+
+import json
+import os
+import re
+import signal
+import subprocess
+from pathlib import Path
+
+# Claude shows this for code 4090 only, not for a lost network or /remote-control off.
+ARCHIVED = re.compile(r"Remote Control disconnected \S+ this session was ended or archived")
+
+
+def environment(pid):
+    raw = Path(f"/proc/{pid}/environ").read_bytes().decode(errors="replace")
+    return dict(item.split("=", 1) for item in raw.split("\0") if "=" in item)
+
+
+def start_time(pid):
+    # The command name can contain spaces, so count fields after its closing paren.
+    return Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()[19]
+
+
+def screen(env):
+    socket = env["TMUX"].split(",")[0]
+    result = subprocess.run(
+        ["tmux", "-S", socket, "capture-pane", "-p", "-J", "-t", env["TMUX_PANE"]],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        check=True,
+        timeout=10,
+    )
+    # Narrow panes wrap the message: -J undoes the terminal's wrapping, this Claude's.
+    return " ".join(result.stdout.split())
+
+
+def main():
+    for path in (Path.home() / ".claude/sessions").glob("*.json"):
+        try:
+            record = json.loads(path.read_text())
+            pid = record["pid"]
+            # A session that is working, or connected again, is still wanted.
+            if record.get("bridgeSessionId") or record.get("status") != "idle":
+                continue
+            if start_time(pid) != record["procStart"]:
+                continue
+            env = environment(pid)
+            if "TMUX_PANE" in env and ARCHIVED.search(screen(env)):
+                os.kill(pid, signal.SIGTERM)
+                print(f"stopped archived session {record['sessionId']} in {record['cwd']}")
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+            print(f"skipped {path.name}: {error!r}")
+
+
+if __name__ == "__main__":
+    main()
