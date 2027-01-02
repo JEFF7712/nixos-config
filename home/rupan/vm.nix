@@ -119,6 +119,26 @@
     {
       claude-remote-control = remoteControl "workspace/homelab" "worktree";
       claude-remote-control-workspace = remoteControl "workspace" "same-dir";
+      # The daemon detaches and updates itself, so this only starts it at boot,
+      # from a login shell so its sessions get the usual environment. Stopping
+      # or switching the unit must leave the daemon and its sessions running.
+      codex-daemon = {
+        Unit = {
+          Description = "Start the Codex app-server daemon";
+          ConditionPathExists = "%h/.codex/app-server-daemon/settings.json";
+          X-SwitchMethod = "keep-old";
+        };
+        Service = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          ExecStart = "/run/current-system/sw/bin/bash -lc 'exec ${config.home.profileDirectory}/bin/codex app-server daemon start'";
+          Restart = "on-failure";
+          RestartSec = 30;
+          KillMode = "process";
+          OOMPolicy = "continue";
+        };
+        Install.WantedBy = [ "default.target" ];
+      };
       # Rootless podman keeps one-off image pulls (renovate -full is 7 GiB) in
       # ~/.local/share/containers forever; virtualisation.podman.autoPrune only
       # covers root's storage.

@@ -71,9 +71,10 @@ Neither sets `--capacity`, so Claude's default of 32 sessions per server
 applies; the practical limit is the guest's RAM. Sessions run with
 `bypassPermissions`, matching the Codex daemon.
 
-The Codex daemon is runtime state, not a unit: install it once per guest with
-`codex app-server daemon bootstrap --remote-control`, and run
-`codex app-server daemon start` after a guest reboot.
+The Codex daemon is runtime state: install it once per guest with
+`codex app-server daemon bootstrap --remote-control`. The `codex-daemon` user
+service then starts it at every boot; stopping that service leaves the daemon
+running.
 
 Claude must trust a directory before a server can run there: run `claude` in
 it once and accept the prompt. The servers use the developer's Claude login
