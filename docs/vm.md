@@ -75,6 +75,23 @@ Shell history syncs through `atuin.rupan.dev`. The Atuin login and encryption
 key are runtime data: run `atuin login` once per guest (homelab
 `docs/runbooks/atuin.md`).
 
+## Shared agent setup
+
+`agent-sync.nix` gives the laptop and both guests the same Claude instructions
+and project memory. They are private and this repository is mirrored publicly,
+so they live in a bare Git repository, `~/agent-shared.git` on `vm`. Every two
+minutes each machine commits, merges and pushes its clone
+(`~/.local/share/agent-shared`). `~/.claude/CLAUDE.md` and each project's memory
+directory are links into that clone, so edit them as usual. Anything a link
+replaced is kept in `~/.local/state/agent-sync/replaced`.
+
+The module also fills in default Claude settings and MCP servers where a machine
+has none. `claude-settings.nix` enforces permissions, transcript retention and
+the RTK hook.
+
+`agents` shows the load and running agents of all three machines; Enter opens
+the selected one. `agents --once` prints it.
+
 ## Claude Remote Control
 
 Two user services run `claude remote-control`, so the Claude mobile app and
@@ -108,7 +125,7 @@ when no session is active.
 The units come from `modules/home-manager/claude-remote-control.nix`. The
 laptop uses the same module for `~/projects`, `~/nixos` and `~/homelab`.
 
-`modules/nixos/claude-permissions.nix` writes `/etc/claude-code/managed-settings.json`
+`modules/nixos/claude-settings.nix` writes `/etc/claude-code/managed-settings.json`
 on every host: sessions default to `bypassPermissions` and accept messages from
 other sessions. Claude otherwise holds messages between bypassing and prompting
 sessions for approval.

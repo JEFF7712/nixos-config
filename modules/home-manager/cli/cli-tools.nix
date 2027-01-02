@@ -34,6 +34,7 @@
         dust
         hyperfine
         difftastic
+        lazygit
         watchexec
         nvd
         nix-output-monitor

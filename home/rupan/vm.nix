@@ -9,6 +9,8 @@
   imports = [
     ../../modules/home-manager/ai-tools.nix
     ../../modules/home-manager/agent-browser.nix
+    ../../modules/home-manager/agent-dashboard.nix
+    ../../modules/home-manager/agent-sync.nix
     ../../modules/home-manager/agent-config.nix
     ../../modules/home-manager/claude-remote-control.nix
     ../../modules/home-manager/cli/cli-tools.nix
@@ -22,6 +24,18 @@
 
   agent-browser.enable = true;
   agentConfig.enable = true;
+  agent-sync = {
+    enable = true;
+    remote =
+      if osConfig.networking.hostName == "vm" then
+        "${config.home.homeDirectory}/agent-shared.git"
+      else
+        "vm:agent-shared.git";
+  };
+  agent-dashboard = {
+    enable = true;
+    peers = [ (if osConfig.networking.hostName == "vm" then "vm2" else "vm") ];
+  };
   cli-tools.enable = true;
   cli-toys.enable = true;
   nixvim.enable = true;
