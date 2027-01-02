@@ -6,7 +6,10 @@
   ...
 }:
 {
-  imports = [ "${modulesPath}/profiles/qemu-guest.nix" ];
+  imports = [
+    "${modulesPath}/profiles/qemu-guest.nix"
+    ../../modules/nixos/claude-permissions.nix
+  ];
 
   networking = {
     hostName = "vm";
