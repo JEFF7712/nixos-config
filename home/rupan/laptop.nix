@@ -228,6 +228,14 @@
   matrix-playback.enable = true;
   bedroom-ledfx-mirror.enable = true;
   terminal.enable = true;
+  agent-sync.enable = true;
+  agent-dashboard = {
+    enable = true;
+    peers = [
+      "vm"
+      "vm2"
+    ];
+  };
   vm-theme-sync.hosts = [
     "vm"
     "vm2"
