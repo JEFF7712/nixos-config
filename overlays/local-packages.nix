@@ -7,6 +7,7 @@ final: prev: {
   gpu-pool-cli = final.writeShellScriptBin "gpu-pool" ''
     exec ${final.python3}/bin/python3 -I ${../vendor/gpu-pool/gpu_pool_cli.py} "$@"
   '';
+  poolhouse = final.callPackage ../pkgs/poolhouse { };
   iris-python = final.callPackage ../pkgs/iris-python { };
   calendar-python = final.callPackage ../pkgs/calendar-python { };
   hass-bridge = final.callPackage ../pkgs/hass-bridge { };

@@ -35,6 +35,7 @@ in
       Use gpu-pool status and gpu-pool plan before submitting work.
       Use the local agent key only. Never upload credentials or unrelated files.
       Save the job ID, checkpoint interruptible work and verify downloaded results.
+      The homelab's own GPUs moved to the poolhouse skill. Use this one for friends' PCs.
     '';
 
     systemd.user.services = {
