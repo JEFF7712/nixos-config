@@ -77,6 +77,8 @@
     openssh.authorizedKeys.keys = [
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILW7MVmIGzW4Eq1NJm4+gsGwQ+iL44bIfyAa/wdQ1srQ rupanpandyan@gmail.com"
       ''from="172.31.10.10" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMvM8zYQf4NGK5JpWAMmDZLD5cKDrozenTHGbDDkGqTv developer@agent-rupan2''
+      # vm3 over NetBird, masqueraded by adguard-netbird-01.
+      ''from="10.0.30.10" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBvTUnReL678N6hkst8LYk527QGx4Bhafx7O236jqdxB developer@agent-rupan3''
     ];
   };
   security.sudo.wheelNeedsPassword = false;
@@ -89,6 +91,13 @@
       AllowUsers = [ "developer" ];
     };
   };
+  # LAN hosts reach NetBird peers only through relays on adguard-netbird-01.
+  programs.ssh.extraConfig = lib.mkIf (config.networking.hostName != "vm3") ''
+    Host vm3
+      HostName 10.0.30.10
+      Port 2205
+      HostKeyAlias vm3
+  '';
   services.qemuGuest.enable = true;
   services.logind.settings.Login.KillUserProcesses = false;
   programs.fish.enable = true;
@@ -139,7 +148,7 @@
     inherit lib pkgs config;
     format = "qcow2";
     partitionTableType = "legacy";
-    diskSize = 8192;
+    diskSize = 16384;
     memSize = 2048;
   };
 }

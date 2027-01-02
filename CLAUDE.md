@@ -1,6 +1,6 @@
 # Agent guide
 
-NixOS flake with home-manager for `laptop` (the daily driver), `iso` (live installer), and `vm`/`vm2` (headless agent VMs, user `developer`). Agents do all the work here. `AGENT_MAP.md` says where each area lives and which doc covers it.
+NixOS flake with home-manager for `laptop` (the daily driver), `iso` (live installer), and `vm`/`vm2`/`vm3` (headless agent VMs, user `developer`). Agents do all the work here. `AGENT_MAP.md` says where each area lives and which doc covers it.
 
 ## Delivery
 

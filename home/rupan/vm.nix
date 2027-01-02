@@ -1,6 +1,7 @@
 {
   config,
   inputs,
+  lib,
   osConfig,
   pkgs,
   ...
@@ -34,7 +35,11 @@
   };
   agent-dashboard = {
     enable = true;
-    peers = [ (if osConfig.networking.hostName == "vm" then "vm2" else "vm") ];
+    peers = lib.remove osConfig.networking.hostName [
+      "vm"
+      "vm2"
+      "vm3"
+    ];
   };
   cli-tools.enable = true;
   cli-toys.enable = true;
