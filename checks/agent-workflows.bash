@@ -25,7 +25,6 @@ require_match() {
 require_executable checks/agent-invariants.bash
 require_executable home/scripts/new-nixos-module
 require_executable home/scripts/new-home-module
-require_executable home/scripts/agent-self-improve
 require_executable hooks/after-edit
 require_executable hooks/before-shell
 require_executable hooks/session-start
@@ -61,8 +60,6 @@ if ! grep -Fq "$invariant_fixture" <<<"$fixture_output"; then
   printf '%s\n' "$fixture_output" >&2
   exit 1
 fi
-
-home/scripts/agent-self-improve --check >/dev/null
 
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir"' EXIT

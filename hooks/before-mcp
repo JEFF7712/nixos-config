@@ -10,7 +10,6 @@ agent_hooks_load || {
   printf '%s\n' '{}'
   exit 0
 }
-agent_hooks_in_repo_cwd || agent_hooks_ok_exit
 
 tool=$(jq -r '.tool_name // empty' <<<"$HOOK_INPUT")
 server=$(jq -r '.mcp_server_name // .server_name // empty' <<<"$HOOK_INPUT")

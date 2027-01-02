@@ -4,7 +4,6 @@
       "command": "nix-agent",
       "args": [],
       "env": {
-        "NIX_AGENT_FLAKE": "/home/rupan/nixos",
         "NIX_AGENT_USAGE_LOG": "1"
       }
     },

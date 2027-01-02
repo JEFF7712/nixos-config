@@ -130,6 +130,41 @@ agent_hooks_git_add_args_are_shotgun() {
   return 1
 }
 
+# True when predicate $1 holds for any shell segment of command $2.
+agent_hooks_any_segment() {
+  local predicate=$1 segment
+  while IFS= read -r segment; do
+    segment=$(agent_hooks_strip_env_prefix "$(agent_hooks_trim "$segment")")
+    segment=$(agent_hooks_trim "${segment#sudo }")
+    [ -n "$segment" ] || continue
+    "$predicate" "$segment" && return 0
+  done < <(agent_hooks_shell_segments "$2")
+  return 1
+}
+
+# Remote deploys (--target-host, --use-remote-sudo) do not touch this machine.
+agent_hooks_is_activation_segment() {
+  local -a words
+  case "$1" in
+    *--target-host* | *--use-remote-sudo*) return 1 ;;
+  esac
+  read -r -a words <<<"$1" || return 1
+  case "${words[*]:0:3}" in
+    "nixos-rebuild switch"* | "nixos-rebuild boot"* | "nixos-rebuild test"*) return 0 ;;
+    "nh os switch" | "nh os boot" | "nh os test" | "home-manager switch"*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+agent_hooks_is_raw_build_segment() {
+  case "$1" in
+    *--target-host* | *--use-remote-sudo*) return 1 ;;
+    "nixos-rebuild dry-activate"* | "nixos-rebuild build"* | "home-manager build"*) return 0 ;;
+    "nix build "*toplevel* | "nix build "*activationPackage*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 # $1 is one shell segment. True when it is `git … add` with shotgun pathspecs.
 agent_hooks_git_add_is_shotgun_segment() {
   local -a words
@@ -258,6 +293,32 @@ agent_hooks_emit_deny() {
       jq -n --arg r "$reason" '{decision:"block",reason:$r}'
       ;;
   esac
+}
+
+# A rewrite has to answer "allow", which skips the permission prompt for the
+# whole command, so it is only safe when every segment is a plain read.
+agent_hooks_is_read_only() {
+  local cmd segment
+  local -a words
+  cmd=${1//2>&1/}
+  cmd=${cmd//2>\/dev\/null/}
+  case "$cmd" in
+    *'>'* | *'<'* | *'`'* | *'$('* | *--output* | *--ext-diff*) return 1 ;;
+  esac
+  while IFS= read -r segment; do
+    read -r -a words <<<"$segment" || true
+    case "${words[0]:-}" in
+      '' | cd | echo | cat | head | tail | wc | grep) ;;
+      git)
+        case "${words[1]:-}" in
+          diff | status | log | show) ;;
+          *) return 1 ;;
+        esac
+        ;;
+      *) return 1 ;;
+    esac
+  done < <(agent_hooks_shell_segments "$cmd")
+  return 0
 }
 
 # Rewrite the shell command. Prints JSON and returns 0 when the event

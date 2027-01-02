@@ -200,6 +200,7 @@ else:
     green) break ;;
     red)
       printf '%s' "$STATUS_JSON" | python3 -c 'import json,sys; [print(s.get("context"), s.get("status")) for s in (json.load(sys.stdin).get("statuses") or [])]'
+      "$ROOT/home/scripts/nixos-ci" "$SHA" >&2 || true
       echo "validation failed for $REQUIRED_CI_CONTEXT; fix and rerun" >&2
       exit 1
       ;;

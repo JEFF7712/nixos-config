@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$(git rev-parse --show-toplevel)/hooks/session-start\"",
+            "command": "\"$CLAUDE_PROJECT_DIR/hooks/session-start\"",
             "timeout": 15
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$(git rev-parse --show-toplevel)/hooks/before-shell\"",
+            "command": "\"$CLAUDE_PROJECT_DIR/hooks/before-shell\"",
             "timeout": 5
           }
         ]
@@ -27,7 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$(git rev-parse --show-toplevel)/hooks/before-mcp\"",
+            "command": "\"$CLAUDE_PROJECT_DIR/hooks/before-mcp\"",
             "timeout": 5
           }
         ]
@@ -39,7 +39,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$(git rev-parse --show-toplevel)/hooks/after-edit\"",
+            "command": "\"$CLAUDE_PROJECT_DIR/hooks/after-edit\"",
             "timeout": 30
           }
         ]

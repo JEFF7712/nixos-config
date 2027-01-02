@@ -100,6 +100,7 @@ eval-all:
   just eval laptop
   just eval iso
   just eval vm
+  just eval vm2
 
 # The vmVariant is a separate eval; `just eval` won't catch breakage in it.
 eval-vm target="laptop":
@@ -134,59 +135,6 @@ _source-checks: check-agent-docs check-agent-workflows impermanence-check plymou
 # QUICK_FORCE_EVAL=1 forces it. Run once per batch of edits.
 quick:
   bash checks/quick.bash
-
-agent-context:
-  #!/usr/bin/env bash
-  set -euo pipefail
-
-  repo=$(pwd)
-  active_profile="unknown"
-  active_variant="unknown"
-  profile_dir="${HOME}/.config/desktop-profiles"
-
-  if [ -r "${profile_dir}/active" ]; then
-    active_profile=$(cat "${profile_dir}/active")
-  fi
-
-  if [ -r "${profile_dir}/active-variant" ]; then
-    active_variant=$(cat "${profile_dir}/active-variant")
-  fi
-
-  printf 'Repo\n'
-  printf '  path: %s\n' "$repo"
-  printf '  branch: %s\n' "$(git branch --show-current 2>/dev/null || printf 'unknown')"
-  printf '\n'
-
-  printf 'Git\n'
-  if git diff --quiet -- . && git diff --cached --quiet -- .; then
-    printf '  working tree: clean\n'
-  else
-    git status --short | sed 's/^/  /'
-  fi
-  printf '\n'
-
-  printf 'Hosts\n'
-  find hosts -mindepth 1 -maxdepth 1 -type d -printf '  %f\n' | sort
-  printf '\n'
-
-  printf 'Active desktop profile\n'
-  printf '  profile: %s\n' "$active_profile"
-  printf '  variant: %s\n' "$active_variant"
-  printf '\n'
-
-  printf 'Suggested validation\n'
-  printf '  low-risk Nix edit: just quick\n'
-  printf '  profile/theme edit: just check-profiles && just fmt-check\n'
-  printf '  shell script edit: just shell-check\n'
-  printf '  Quickshell edit: just qml-lint && just eval laptop\n'
-  printf '  package/overlay edit: just build laptop\n'
-  printf '  pre-handoff: just check-changed\n'
-  printf '  broad/risky changes: just check\n'
-  printf '\n'
-
-  printf 'Self-improvement\n'
-  printf '  closeout: agent-self-improve --check\n'
-  printf '  edit tooling only when durable friction appears\n'
 
 update *inputs:
   ./home/scripts/flake-update-gated --repo "{{ justfile_directory() }}" {{inputs}}
@@ -293,6 +241,11 @@ switch host="laptop":
 [positional-arguments]
 ship *args:
   ./home/scripts/nixos-ship "$@"
+
+# CI runs for a commit, branch or PR, with the log of each failing step.
+[positional-arguments]
+ci *args:
+  ./home/scripts/nixos-ci "$@"
 
 gc:
   nh clean all --keep-since 30d

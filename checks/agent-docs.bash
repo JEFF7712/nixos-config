@@ -1,101 +1,51 @@
 #!/usr/bin/env bash
+# The agent docs must not point at files, recipes, or modules that are gone.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-require_file() {
-  local path=$1
-
-  if [ ! -s "$path" ]; then
-    echo "missing or empty: $path" >&2
-    exit 1
-  fi
+failures=0
+fail() {
+  echo "agent-docs: $*" >&2
+  failures=$((failures + 1))
 }
 
-require_match() {
-  local pattern=$1
-  local path=$2
+docs=(CLAUDE.md AGENT_MAP.md README.md docs/*.md)
 
-  if ! rg -q "$pattern" "$path"; then
-    echo "missing pattern in $path: $pattern" >&2
-    exit 1
-  fi
-}
+[ "$(readlink AGENTS.md)" = CLAUDE.md ] || fail "AGENTS.md must stay a symlink to CLAUDE.md"
 
-require_backtick_in_claude() {
-  local name=$1
-  local what=$2
-
-  if ! rg -qF "\`$name\`" CLAUDE.md; then
-    echo "CLAUDE.md does not name $what: $name" >&2
-    exit 1
-  fi
-}
-
-require_file AGENT_MAP.md
-require_file CLAUDE.md
-require_file docs/agent-self-improvement.md
-require_file hooks/after-edit
-require_file hooks/before-mcp
-require_file hooks/before-shell
-require_file hooks/session-start
-require_file .cursor/hooks.json
-require_file .claude/settings.json
-require_file .codex/hooks.json
-
-# Shared agent hooks must stay wired from Cursor, Claude, and Codex configs.
-require_match 'hooks/' CLAUDE.md
-for hook_config in .cursor/hooks.json .claude/settings.json .codex/hooks.json; do
-  require_match 'hooks/after-edit' "$hook_config"
-  require_match 'hooks/before-mcp' "$hook_config"
-  require_match 'hooks/before-shell' "$hook_config"
-  require_match 'hooks/session-start' "$hook_config"
-done
-
-require_match '^agent-context:' justfile
-
-# Hosts, overlays, and profile modules must be backtick-tokened in CLAUDE.md.
-
-while IFS= read -r host_dir; do
-  require_backtick_in_claude "$(basename "$host_dir")" host
-done < <(fd -t d -d 1 . hosts | sort)
-
-while IFS= read -r overlay; do
-  [ -n "$overlay" ] || continue
-  require_backtick_in_claude "$overlay" overlay
+# Backticked repo paths, in any doc. Only tokens under a tracked top-level
+# directory count, so URLs, branches and other repositories' paths are skipped.
+while IFS=: read -r doc token; do
+  case "$token" in *[\<\>\*\$\{]*) continue ;; esac
+  # Ignored paths are local state, or a guest's home directory.
+  git check-ignore -q -- "$token" && continue
+  git ls-files --error-unmatch -- "${token%/}" >/dev/null 2>&1 \
+    || fail "$doc names \`$token\`, which does not exist; fix or remove the reference"
 done < <(
-  {
-    rg -o 'import \./([A-Za-z0-9_-]+)\.nix' -r '$1' overlays/default.nix || true
-    rg -o '([A-Za-z0-9_-]+)\.overlays' -r '$1' overlays/default.nix || true
-  } | sort -u
+  tops=$(git ls-files | rg -o '^[^/]+/' | sort -u | tr -d / | rg -v '^docs$' | sed 's/\./\\./g' | paste -sd '|')
+  rg -No --with-filename "\`((?:$tops)/[^\` ]+)\`" -r '$1' "${docs[@]}"
 )
 
-overlays_line=$(rg '^- Overlays live in' CLAUDE.md || true)
-if [ -z "$overlays_line" ]; then
-  echo "CLAUDE.md is missing the Overlays gotcha line" >&2
-  exit 1
-fi
-while IFS= read -r overlay; do
-  [ -n "$overlay" ] || continue
-  if [ ! -f "overlays/${overlay}.nix" ] && ! rg -qF "$overlay" overlays/default.nix; then
-    echo "CLAUDE.md names overlay that does not exist: $overlay" >&2
-    exit 1
-  fi
-done < <(printf '%s\n' "$overlays_line" | rg -o '`([a-z][a-z0-9-]*)`' -r '$1' || true)
+# The map's first column of paths is its whole purpose: cover docs/ there too.
+while IFS= read -r token; do
+  [ -e "$token" ] || fail "missing doc: $token"
+done < <(rg -No '`(docs/[A-Za-z0-9_./-]+)`' -r '$1' CLAUDE.md AGENT_MAP.md --no-filename | sort -u)
 
-while IFS= read -r profile_file; do
-  require_backtick_in_claude "$(basename "$profile_file" .nix)" profile
-done < <(fd -t f -e nix . modules/home-manager/profiles | sort)
+recipes=" $(just --summary) "
+while IFS= read -r recipe; do
+  [[ $recipes == *" $recipe "* ]] || fail "docs name \`just $recipe\`, which is not a recipe"
+done < <(rg -No '`just ([a-z][a-z0-9-]*)' -r '$1' "${docs[@]}" --no-filename | sort -u)
 
-profiles_block=$(awk '/^\*\*Desktop profiles\*\*/ { p=1; print; next } p && /^\*\*/ { exit } p { print }' CLAUDE.md)
-if [ -z "$profiles_block" ]; then
-  echo "CLAUDE.md is missing the Desktop profiles paragraph" >&2
-  exit 1
-fi
-while IFS= read -r profile; do
-  [ -n "$profile" ] || continue
-  if [ ! -f "modules/home-manager/profiles/${profile}.nix" ]; then
-    echo "CLAUDE.md names profile that has no module: $profile" >&2
-    exit 1
-  fi
-done < <(printf '%s\n' "$profiles_block" | rg -o '`([a-z]+)`' -r '$1' || true)
+for doc in docs/*.md; do
+  rg -qF "$doc" AGENT_MAP.md || fail "$doc is not listed in AGENT_MAP.md"
+done
+
+# Every client runs the same hook scripts.
+for config in .cursor/hooks.json .claude/settings.json .codex/hooks.json; do
+  for hook in after-edit before-mcp before-shell session-start; do
+    rg -q "hooks/$hook" "$config" || fail "$config does not run hooks/$hook"
+  done
+done
+
+[ "$failures" -eq 0 ]
