@@ -28,6 +28,10 @@ classify() {
       add check-agent-workflows
       add shell-check
       ;;
+    checks/claude-close-archived.bash)
+      add claude-close-archived-check
+      add shell-check
+      ;;
     checks/*)
       full=1
       return
@@ -51,6 +55,10 @@ classify() {
       add network-check
       add fmt-check
       add 'eval laptop'
+      ;;
+    home/scripts/claude-close-archived)
+      add claude-close-archived-check
+      add fmt-check
       ;;
     home/scripts/get-config | hosts/iso/configuration.nix)
       add shell-check
@@ -182,6 +190,7 @@ else
     lid-close-check \
     network-check \
     get-config-check \
+    claude-close-archived-check \
     wallpaper-script-check \
     plymouth-theme-check \
     qml-lint \

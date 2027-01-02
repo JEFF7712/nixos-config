@@ -108,6 +108,12 @@ Neither sets `--capacity`, so Claude's default of 32 sessions per server
 applies; the practical limit is the guest's RAM. Sessions run with
 `bypassPermissions`, matching the Codex daemon.
 
+Archiving a session in the app frees its memory. Sessions started from the app
+stop by themselves. One started in a terminal would only lose Remote Control, so
+the `claude-close-archived` timer stops it within about a minute if it runs in
+tmux, once it is idle; that also ends its tmux session. `claude --resume` still
+opens the conversation. Worktrees are kept.
+
 The Codex daemon is runtime state: install it once per guest with
 `codex app-server daemon bootstrap --remote-control`. The `codex-daemon` user
 service then starts it at every boot; stopping that service leaves the daemon

@@ -49,6 +49,9 @@ network-check:
 get-config-check:
   bash checks/get-config.bash
 
+claude-close-archived-check:
+  nix shell --inputs-from . nixpkgs#tmux nixpkgs#python3 -c bash checks/claude-close-archived.bash
+
 check-agent-docs:
   bash checks/agent-docs.bash
 
@@ -131,7 +134,7 @@ diff-check base="HEAD":
 check: _source-checks wallpaper-script-check quickshell-test flake-check
 
 [private]
-_source-checks: check-agent-docs check-agent-workflows impermanence-check plymouth-theme-check check-local-bin check-flake-update network-check get-config-check fmt-check shell-check lid-close-check qml-lint diff-check
+_source-checks: check-agent-docs check-agent-workflows impermanence-check plymouth-theme-check check-local-bin check-flake-update network-check get-config-check claude-close-archived-check fmt-check shell-check lid-close-check qml-lint diff-check
 
 # Laptop eval (iets, tracing-cached) only when changes can affect eval;
 # QUICK_FORCE_EVAL=1 forces it. Run once per batch of edits.
