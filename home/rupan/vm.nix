@@ -17,6 +17,7 @@
     ../../modules/home-manager/cli/cli-tools.nix
     ../../modules/home-manager/cli/cli-toys.nix
     ../../modules/home-manager/nixvim.nix
+    ../../modules/home-manager/poolhouse.nix
     ../../modules/home-manager/repo-path.nix
     ../../modules/home-manager/terminal.nix
     ../../modules/home-manager/t3.nix

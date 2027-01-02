@@ -29,7 +29,7 @@ Merging does not change a running host; `docs/deployment.md` covers how it gets 
 
 - Activate only with `just switch`, when the user asks for it. It takes the build lock, refuses toolchain rebuilds, and pauses comin. Hooks deny `nixos-rebuild`/`nh` activation and nix-agent `switch()`. Read `docs/deployment.md` before touching activation, sudo, comin, or publication.
 - Flakes see only git-tracked files. The edit hook stages files you create with an edit tool; run `git add <path>` for files created in the shell. Name files: `git add .` and `-A` are denied.
-- `modules/nixos/`, `modules/home-manager/` are imported automatically, so never add imports for them. Scaffold with `new-nixos-module <name>` or `new-home-module <name>`: kebab-case file, matching option, `mkEnableOption` + `mkIf`. Leave existing camelCase options alone. Profile modules declare no options.
+- `modules/nixos/`, `modules/home-manager/` are imported automatically, so never add imports for them, except in `home/rupan/vm.nix`, which lists the home modules the VMs use. Scaffold with `new-nixos-module <name>` or `new-home-module <name>`: kebab-case file, matching option, `mkEnableOption` + `mkIf`. Leave existing camelCase options alone. Profile modules declare no options.
 - Use `config.repoPath` for paths that must point at the checkout, never a literal home path.
 - No `nix.gc` or `system.autoUpgrade`: `nh clean` and comin own those.
 - Put mutable desktop config under `home/configs/` or `home/scripts/`, not inline in modules, and check `lib/desktop-profiles/` for a helper before adding profile file logic.
