@@ -42,6 +42,9 @@
         function cava(): bool {
             return cavaService.requested && cavaService.playing;
         }
+        function hideMediaPill(): void {
+            root.showMedia = false;
+        }
         function notifications(): string {
             return barVariants.instances.map(bar => bar.notificationCount).join(" ");
         }

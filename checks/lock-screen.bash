@@ -142,6 +142,7 @@ generated=$(cat "$config_copy")
 assert_contains '$font = Try Font UI' "$generated" "try-font override wins over the manifest UI font"
 assert_contains '$mono_font = Try Font Mono' "$generated" "password field uses the profile mono font"
 assert_contains 'color = rgb(' "$generated" "lock background has a solid fallback if the image texture fails"
+assert_contains 'hide_cursor = false' "$generated" "pointer is visible for the Face ID button"
 assert_contains 'immediate_render = true' "$generated" "lock acquisition does not wait for artwork"
 assert_contains 'onclick = retry_pam' "$generated" "Face ID button retries the locker’s PAM conversation"
 

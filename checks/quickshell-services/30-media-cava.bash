@@ -69,7 +69,7 @@ PY
     || fail 'media actions invented an explicit player selector'
   # playerctl --follow prints only when its formatted line changes, so a format
   # without the track fields misses track changes while playing.
-  for field in status title artist album; do
+  for field in status title artist album mpris:artUrl mpris:length shuffle loop; do
     rg -q -- "^--follow .*$field" "$state_dir/playerctl-calls.log" \
       || fail "the follow format does not change with the $field"
   done
@@ -92,10 +92,11 @@ PY
 }
 
 run_cava_service_probe() {
-  local mode state_dir qs_pid rc=0 record pid expected_config fixture_path tool
+  local mode state_dir qs_pid rc=0 record pid expected_config fixture_path tool config_bars parser_bars
   printf 'quickshell-services: run_cava_service_probe\n'
-  [ "$(sed -n 's/^bars = //p' "$repo_root/home/configs/quickshell/cava-bar.conf")" = \
-    "$(sed -n 's/^var barCount = \(.*\);$/\1/p' "$repo_root/home/configs/quickshell/services/internal/CavaParser.js")" ] \
+  config_bars=$(sed -nE 's/^bars = ([0-9]+)$/\1/p' "$repo_root/home/configs/quickshell/cava-bar.conf")
+  parser_bars=$(sed -nE 's/^var barCount = ([0-9]+);$/\1/p' "$repo_root/home/configs/quickshell/services/internal/CavaParser.js")
+  [ -n "$config_bars" ] && [ "$config_bars" = "$parser_bars" ] \
     || fail 'CavaParser.js and cava-bar.conf disagree on the number of bars'
   for mode in normal destruction failed-start failed-start-cancel failed-start-destruction; do
     state_dir=$(mktemp -d "${TMPDIR:-/tmp}/quickshell-cava-service.XXXXXX")

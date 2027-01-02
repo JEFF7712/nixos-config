@@ -41,7 +41,7 @@ assert builtins.all (
   && remote.branches.testing.name == "deploy/laptop-testing"
 ) cominRemotes;
 # An unbounded build can take the desktop down with it.
-assert nixDaemon.serviceConfig ? MemoryMax;
+assert nixDaemon.serviceConfig.MemoryMax or "infinity" != "infinity";
 # Old roots are pruned after boot: in the initrd it delays every start.
 assert builtins.length (builtins.split "subvolume delete" rollbackRoot.script) == 1;
 assert builtins.elem "timers.target" config.systemd.timers.prune-old-roots.wantedBy;
@@ -64,6 +64,7 @@ assert builtins.elem "i915" config.boot.initrd.kernelModules;
 assert config.boot.lanzaboote.configurationLimit <= 3;
 assert config.hardware.nvidia.powerManagement.finegrained;
 assert !config.specialisation.performance.configuration.hardware.nvidia.powerManagement.finegrained;
+assert userServices ? system-update-failure-notify;
 assert userTimers.system-update-failure-notify.Install.WantedBy == [ "graphical-session.target" ];
 assert quickshellService.Service.Restart == "on-failure";
 assert !(quickshellService ? Install);

@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "services" as Services
+import "services/internal/CavaParser.js" as CavaParser
 
 ShellRoot {
     id: root
@@ -48,7 +49,8 @@ ShellRoot {
     }
 
     function sameValues(expected): bool {
-        return JSON.stringify(cavaService.values) === JSON.stringify(expected);
+        const padding = expected.length > 0 ? CavaParser.barCount - expected.length : 0;
+        return JSON.stringify(cavaService.values) === JSON.stringify(expected.concat(Array(padding).fill(0)));
     }
 
     function finish(passed, error): void {
@@ -156,7 +158,7 @@ ShellRoot {
                     root.failedStartRecoveryPassed = Number(fields[3]) - root.failedStartAt >= 200;
                     root.write(["line:8;7"]);
                     root.phase = 2;
-                } else if (root.phase === 2 && root.sameValues([8, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])) {
+                } else if (root.phase === 2 && root.sameValues([8, 7])) {
                     root.cancelCheckTick = ticks;
                     root.phase = 3;
                 } else if (root.phase === 3 && ticks - root.cancelCheckTick >= 50) {
@@ -188,7 +190,7 @@ ShellRoot {
             } else if (root.phase === 1 && root.starts() === 1 && !root.writeStarted) {
                 root.writeStarted = true;
                 root.write(["partial:1;;wat", "crlf:;101", "line:4;5"]);
-            } else if (root.phase === 1 && root.sameValues([4, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])) {
+            } else if (root.phase === 1 && root.sameValues([4, 5])) {
                 root.parsingPassed = true;
                 autoCrashTwo.setText("crash\n");
                 autoCrashThree.setText("crash\n");
@@ -205,7 +207,7 @@ ShellRoot {
                 root.retryPassed = startTimes.length === 4 && startTimes[1] - startTimes[0] >= 200 && startTimes[2] - startTimes[1] >= 450 && startTimes[3] - startTimes[2] >= 900;
                 root.write(["line:9;8"]);
                 root.phase = 3;
-            } else if (root.phase === 3 && root.sameValues([9, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])) {
+            } else if (root.phase === 3 && root.sameValues([9, 8])) {
                 root.recoveryPassed = true;
                 root.write(["crash"]);
                 root.phase = 4;
@@ -230,7 +232,7 @@ ShellRoot {
             } else if (root.phase === 9 && root.starts() === 7) {
                 root.write(["line:7;6"]);
                 root.phase = 10;
-            } else if (root.phase === 10 && root.sameValues([7, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])) {
+            } else if (root.phase === 10 && root.sameValues([7, 6])) {
                 root.rapidDemandPassed = root.lifecycle().includes("exit 6 ");
                 delayTermSeven.setText("delay\n");
                 cavaService.requested = false;

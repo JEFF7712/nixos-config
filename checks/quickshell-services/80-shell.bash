@@ -23,6 +23,7 @@ run_shell_probe() {
   local qs_pid bus_pid bus path module popup demand output helper record
   local -a records
   printf 'quickshell-services: run_shell_probe\n'
+  [ -n "${QUICKSHELL_TEST_HEADLESS:-}" ] || fail 'run this through just quickshell-test: it would open bars on the desktop'
   shell_state_dir=$(mktemp -d "${TMPDIR:-/tmp}/quickshell-shell.XXXXXX")
   fixture_state_dirs+=("$shell_state_dir")
   mkdir -p "$shell_state_dir/fixture-bin" "$shell_state_dir/home" "$shell_state_dir/config"
@@ -86,6 +87,17 @@ MODULES
   shell_ipc popup close
   expect_ipc '' open
   expect_ipc '' demand
+
+  # With the bar's media pill hidden, the popup alone keeps the visualizer going.
+  shell_ipc fixture hideMediaPill
+  expect_ipc false cava
+  shell_ipc fixture click HEADLESS-1 media
+  expect_ipc true cava
+  shell_ipc popup close
+
+  # Headless sway has no pointer to turn a wheel with.
+  rg -F -q 'niriService.focusAdjacent(topbarWindow.screen.name,' "$repo_root/home/configs/quickshell/Topbar.qml" \
+    || fail 'the workspace wheel must target the screen of its own bar'
 
   expect_ipc 1 workspaces HEADLESS-1
   expect_ipc 2 workspaces HEADLESS-2

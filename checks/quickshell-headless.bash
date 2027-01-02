@@ -23,4 +23,4 @@ if [ -z "$display" ]; then
   exit 1
 fi
 # The VMs have no GPU.
-WAYLAND_DISPLAY=$display QT_QUICK_BACKEND=software "$@"
+WAYLAND_DISPLAY=$display QUICKSHELL_TEST_HEADLESS=1 QT_QUICK_BACKEND=software "$@"
