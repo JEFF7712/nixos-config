@@ -21,6 +21,7 @@
         "s3.internal"
       ];
       "10.0.30.14" = [ "ci.internal" ];
+      "172.31.10.10" = [ "vm2" ];
       "192.168.1.1" = [ "OPNsense.internal" ];
     };
     firewall.allowedTCPPorts = [ 22 ];
@@ -72,6 +73,7 @@
     linger = true;
     openssh.authorizedKeys.keys = [
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILW7MVmIGzW4Eq1NJm4+gsGwQ+iL44bIfyAa/wdQ1srQ rupanpandyan@gmail.com"
+      ''from="172.31.10.10" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMvM8zYQf4NGK5JpWAMmDZLD5cKDrozenTHGbDDkGqTv developer@agent-rupan2''
     ];
   };
   security.sudo.wheelNeedsPassword = false;
