@@ -5,9 +5,9 @@ in
 {
   options.claude-remote-control = {
     permissionMode = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      description = "Permission mode for new sessions. Null follows the Claude settings.";
+      type = lib.types.str;
+      default = "bypassPermissions";
+      description = "Permission mode for new sessions.";
     };
     servers = lib.mkOption {
       type = lib.types.attrsOf (
@@ -46,9 +46,7 @@ in
       Environment = [
         "PATH=${config.home.profileDirectory}/bin:/run/wrappers/bin:/run/current-system/sw/bin:%h/.local/bin"
       ];
-      ExecStart =
-        "${config.home.profileDirectory}/bin/claude remote-control --spawn ${server.spawn} --no-create-session-in-dir"
-        + lib.optionalString (cfg.permissionMode != null) " --permission-mode ${cfg.permissionMode}";
+      ExecStart = "${config.home.profileDirectory}/bin/claude remote-control --spawn ${server.spawn} --no-create-session-in-dir --permission-mode ${cfg.permissionMode}";
       Restart = "always";
       RestartSec = 30;
     };

@@ -91,8 +91,14 @@ sessions. Apply unit changes with
 when no session is active.
 
 The units come from `modules/home-manager/claude-remote-control.nix`. The
-laptop uses the same module for `~/projects`, `~/nixos` and `~/homelab`, with
-the permission mode from its Claude settings. It does not idle-suspend on AC so
+laptop uses the same module for `~/projects`, `~/nixos` and `~/homelab`.
+
+`modules/nixos/claude-permissions.nix` writes `/etc/claude-code/managed-settings.json`
+on every host: sessions default to `bypassPermissions` and accept messages from
+other sessions. Claude otherwise holds messages between bypassing and prompting
+sessions for approval.
+
+The laptop does not idle-suspend on AC so
 that those servers stay reachable; battery idle and closing the lid still
 suspend it.
 
