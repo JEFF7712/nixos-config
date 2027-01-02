@@ -92,6 +92,7 @@
   services.qemuGuest.enable = true;
   services.logind.settings.Login.KillUserProcesses = false;
   programs.fish.enable = true;
+  environment.systemPackages = [ pkgs.kitty.terminfo ];
   programs.mosh = {
     enable = true;
     openFirewall = true;

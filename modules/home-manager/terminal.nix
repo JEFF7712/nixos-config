@@ -14,16 +14,30 @@ let
   '';
 in
 {
-  options.terminal.enable = lib.mkEnableOption "user terminal config";
+  options.terminal = {
+    enable = lib.mkEnableOption "user terminal config";
+    desktop = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Install the kitty terminal and the interactive bash config alongside the shell.";
+    };
+    flakeHost = lib.mkOption {
+      type = lib.types.str;
+      default = "laptop";
+      description = "Flake host that the switch aliases build on this machine.";
+    };
+  };
 
   config = lib.mkIf config.terminal.enable {
 
-    home.packages = with pkgs; [
-      eza
-      bat
-      fzf
-      kitty
-    ];
+    home.packages =
+      with pkgs;
+      [
+        eza
+        bat
+        fzf
+      ]
+      ++ lib.optional config.terminal.desktop kitty;
 
     xdg.configFile."eza/theme.yml".source =
       config.lib.file.mkOutOfStoreSymlink "${config.repoPath}/home/configs/eza/theme.yml";
@@ -32,13 +46,12 @@ in
 
     programs.bash = {
       enable = true;
-      initExtra = builtins.readFile ../../home/configs/bashrc/.bashrc;
+      initExtra = lib.mkIf config.terminal.desktop (builtins.readFile ../../home/configs/bashrc/.bashrc);
     };
     programs.fish = {
       enable = true;
       shellAliases = {
         cniri = "$EDITOR ${config.repoPath}/home/configs/niri/config.kdl";
-        kssh = "${lib.getExe' pkgs.kitty "kitten"} ssh";
         ls = "eza --icons";
         ll = "eza -l --icons";
         l = "eza --icons";
@@ -56,11 +69,14 @@ in
         factorio = "env WINEDLLOVERRIDES='d3d11=n,b;dxgi=n,b' __NV_PRIME_RENDER_OFFLOAD=1 __NV_PRIME_RENDER_OFFLOAD_PROVIDER=NVIDIA-G0 __GLX_VENDOR_LIBRARY_NAME=nvidia __VK_LAYER_NV_optimus=NVIDIA_only wine ~/games/Factorio/bin/x64/factorio.exe";
         jellyfin = "jellyfin-desktop";
         zed = "zeditor";
-        njs = "cd ${config.repoPath} && just switch";
-        njst = "cd ${config.repoPath} && sudo (readlink -f (command -v nixos-rebuild)) test --flake path:${config.repoPath}#laptop";
+        njs = "cd ${config.repoPath} && just switch ${config.terminal.flakeHost}";
+        njst = "cd ${config.repoPath} && sudo (readlink -f (command -v nixos-rebuild)) test --flake path:${config.repoPath}#${config.terminal.flakeHost}";
         njp = "cd ${config.repoPath} && nix fmt . && git add -A && gmc -y && git push";
         nju = "cd ${config.repoPath} && just update";
         ngc = "cd ${config.repoPath} && just gc";
+      }
+      // lib.optionalAttrs config.terminal.desktop {
+        kssh = "${lib.getExe' pkgs.kitty "kitten"} ssh";
       };
       shellAbbrs = {
         sp = "switch-profile";

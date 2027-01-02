@@ -228,6 +228,10 @@
   matrix-playback.enable = true;
   bedroom-ledfx-mirror.enable = true;
   terminal.enable = true;
+  vm-theme-sync.hosts = [
+    "vm"
+    "vm2"
+  ];
   nixvim.enable = true;
   common-apps.enable = true;
   heavy-apps = {

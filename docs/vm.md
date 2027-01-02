@@ -60,6 +60,21 @@ direnv, which has no terminal input. Signature verification remains enabled;
 the developer user is not added to `trusted-users`. The hypervisor must grant
 this guest TCP access to the NAS cache at `10.0.30.20:8090` (niks3).
 
+## Interactive shell
+
+The guests import the laptop's `terminal.nix`, `nixvim.nix`, `cli-tools.nix` and
+`cli-toys.nix`, so fish, its aliases, Starship, zoxide, Atuin and Neovim match.
+`terminal.desktop = false` omits kitty itself; its terminfo is installed
+system-wide. `njs` switches the guest it runs on.
+
+Theme colors follow the laptop's active profile: `vm-theme-sync.nix` copies them
+to both guests when they change, and every 30 minutes as a retry. Run
+`sync-vm-theme` on the laptop to copy them immediately.
+
+Shell history syncs through `atuin.rupan.dev`. The Atuin login and encryption
+key are runtime data: run `atuin login` once per guest (homelab
+`docs/runbooks/atuin.md`).
+
 ## Claude Remote Control
 
 Two user services run `claude remote-control`, so the Claude mobile app and
